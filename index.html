@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes Deep Dive — 38 Questions</title>
+<style>
+  :root{
+    --bg:#0a0e14;
+    --panel:#0f1420;
+    --panel2:#121826;
+    --line:#1e2637;
+    --text:#c8d1e0;
+    --text-dim:#7c8797;
+    --heading:#eef2f8;
+    --accent:#4d8fff;
+    --accent2:#5ee6b0;
+    --accent3:#ff9d5c;
+    --code-bg:#0d1220;
+    --mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.65;
+    font-size:15.5px;
+  }
+  a{color:var(--accent);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  /* layout */
+  .shell{display:flex;min-height:100vh;}
+  nav.toc{
+    width:300px;
+    flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    padding:28px 20px 60px;
+    position:sticky;
+    top:0;
+    height:100vh;
+    overflow-y:auto;
+  }
+  nav.toc::-webkit-scrollbar{width:8px;}
+  nav.toc::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:6px;
+  }
+  .brand .wheel{
+    width:26px;height:26px;flex-shrink:0;
+  }
+  .brand h1{
+    font-size:15px;
+    color:var(--heading);
+    margin:0;
+    font-weight:700;
+    letter-spacing:0.02em;
+  }
+  .brand-sub{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text-dim);
+    margin:0 0 22px;
+    padding-left:36px;
+  }
+  .toc-list{list-style:none;margin:0;padding:0;}
+  .toc-list li{margin:0;}
+  .toc-list a{
+    display:flex;
+    gap:10px;
+    align-items:baseline;
+    padding:6px 8px;
+    border-radius:6px;
+    color:var(--text);
+    font-size:13px;
+    line-height:1.4;
+  }
+  .toc-list a:hover{background:var(--panel2);text-decoration:none;}
+  .toc-list a.active{background:var(--panel2);color:var(--heading);}
+  .toc-num{
+    font-family:var(--mono);
+    color:var(--accent);
+    font-size:11.5px;
+    flex-shrink:0;
+    width:22px;
+  }
+
+  main{
+    flex:1;
+    padding:56px 64px 120px;
+    max-width:900px;
+  }
+  header.hero{
+    margin-bottom:56px;
+    padding-bottom:32px;
+    border-bottom:1px solid var(--line);
+  }
+  header.hero .eyebrow{
+    font-family:var(--mono);
+    color:var(--accent2);
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    margin-bottom:14px;
+  }
+  header.hero h1{
+    font-size:38px;
+    color:var(--heading);
+    margin:0 0 14px;
+    font-weight:800;
+    letter-spacing:-0.01em;
+  }
+  header.hero p{
+    color:var(--text-dim);
+    font-size:16px;
+    max-width:640px;
+    margin:0;
+  }
+
+  section.q{
+    margin-bottom:52px;
+    scroll-margin-top:24px;
+  }
+  section.q .q-head{
+    display:flex;
+    align-items:flex-start;
+    gap:16px;
+    margin-bottom:16px;
+  }
+  section.q .q-index{
+    font-family:var(--mono);
+    color:var(--accent);
+    font-size:14px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    width:40px;
+    height:40px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+  }
+  section.q h2{
+    font-size:19px;
+    color:var(--heading);
+    margin:8px 0 0;
+    font-weight:700;
+    line-height:1.4;
+  }
+  .answer{
+    padding-left:56px;
+    color:var(--text);
+  }
+  .answer p{margin:0 0 12px;}
+  .answer ul, .answer ol{margin:0 0 12px;padding-left:20px;}
+  .answer li{margin-bottom:6px;}
+  .answer strong{color:var(--heading);font-weight:600;}
+  .flow{
+    font-family:var(--mono);
+    font-size:13px;
+    background:var(--code-bg);
+    border:1px solid var(--line);
+    border-left:3px solid var(--accent);
+    border-radius:6px;
+    padding:14px 16px;
+    margin:12px 0 16px;
+    color:var(--accent2);
+    overflow-x:auto;
+    white-space:pre;
+  }
+  code.inline{
+    font-family:var(--mono);
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--accent3);
+    padding:1px 6px;
+    border-radius:4px;
+    font-size:0.88em;
+  }
+  .note{
+    font-size:13.5px;
+    color:var(--text-dim);
+    background:var(--panel2);
+    border-radius:6px;
+    padding:10px 14px;
+    margin-top:10px;
+    border-left:3px solid var(--accent3);
+  }
+  .tag{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--accent2);
+    background:rgba(94,230,176,0.08);
+    border:1px solid rgba(94,230,176,0.25);
+    padding:2px 8px;
+    border-radius:999px;
+    margin-right:6px;
+    margin-bottom:8px;
+  }
+
+  footer{
+    padding-left:56px;
+    color:var(--text-dim);
+    font-size:13px;
+    border-top:1px solid var(--line);
+    padding-top:24px;
+    margin-top:20px;
+  }
+
+  @media (max-width: 860px){
+    nav.toc{display:none;}
+    main{padding:40px 22px 100px;}
+    .answer{padding-left:0;margin-top:12px;}
+    footer{padding-left:0;}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <nav class="toc">
+    <div class="brand">
+      <svg class="wheel" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="50" r="46" stroke="#4d8fff" stroke-width="3"/>
+        <path d="M50 12 L58 30 L42 30 Z" fill="#4d8fff"/>
+        <path d="M50 88 L58 70 L42 70 Z" fill="#4d8fff"/>
+        <path d="M12 50 L30 42 L30 58 Z" fill="#4d8fff"/>
+        <path d="M88 50 L70 42 L70 58 Z" fill="#4d8fff"/>
+        <circle cx="50" cy="50" r="14" fill="#0f1420" stroke="#4d8fff" stroke-width="3"/>
+      </svg>
+      <h1>K8s Deep Dive</h1>
+    </div>
+    <p class="brand-sub">38 questions · scheduling → networking → storage</p>
+    <ul class="toc-list" id="toc-list"></ul>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <div class="eyebrow">Reference notes</div>
+      <h1>Kubernetes, end to end</h1>
+      <p>A working reference across the questions you listed — object lifecycle, control plane internals, scheduling, networking, storage, and HA. Written for someone who already runs EKS/RKE2 day to day, not a 101 primer.</p>
+    </header>
+
+    <div id="content"></div>
+
+    <footer>Reference notes · Kubernetes · compiled for study, not exhaustive spec documentation.</footer>
+  </main>
+</div>
+
+<script>
+const QA = [
+{
+  q: "What happens when you run <code class='inline'>kubectl apply -f pod.yaml</code>? Entire flow.",
+  tags: ["control plane","object lifecycle"],
+  a: `
+  <div class="flow">kubectl → API server (authn/authz/admission) → etcd → scheduler → kubelet → CRI → CNI → running pod</div>
+  <ol>
+    <li><strong>Client side:</strong> kubectl reads and parses the YAML, validates it against the cached OpenAPI schema, and computes/stores a <code class="inline">last-applied-configuration</code> annotation (this is what makes future <code class="inline">apply</code> calls a proper 3-way merge instead of a blind overwrite).</li>
+    <li><strong>Transport:</strong> converted to JSON, sent as an HTTPS request to the kube-apiserver using the identity in your kubeconfig (client cert, bearer token, or exec plugin).</li>
+    <li><strong>Authentication:</strong> API server verifies who you are (cert CN, OIDC token, SA token, etc).</li>
+    <li><strong>Authorization:</strong> RBAC (or ABAC/webhook) checks whether that identity can <code class="inline">create</code> pods in that namespace.</li>
+    <li><strong>Admission control:</strong> mutating admission webhooks/controllers run first (inject defaults, sidecars, resource limits), then the object is validated against the schema, then validating admission webhooks run (policy engines like Kyverno/OPA, Pod Security Admission).</li>
+    <li><strong>Persistence:</strong> the object is written to <strong>etcd</strong> as the source of truth. The API server returns 201 Created to kubectl.</li>
+    <li><strong>Watch propagation:</strong> etcd write triggers a watch event; the API server streams it to any component watching Pods — primarily the <strong>scheduler</strong>.</li>
+    <li><strong>Scheduling:</strong> the scheduler sees a pod with an empty <code class="inline">spec.nodeName</code>, runs filtering + scoring across nodes, and writes the decision back via a <strong>Binding</strong> subresource (this is itself an API call, also persisted to etcd).</li>
+    <li><strong>Kubelet:</strong> the kubelet on the chosen node is watching the API server for pods bound to itself. It picks up the new pod spec.</li>
+    <li><strong>CRI:</strong> kubelet talks to the container runtime (containerd/CRI-O) over the Container Runtime Interface to create a pod sandbox (the pause container), pull images if needed, and start containers.</li>
+    <li><strong>CNI:</strong> as part of sandbox creation, kubelet invokes the CNI plugin to set up the network namespace and assign the pod an IP.</li>
+    <li><strong>Status reporting:</strong> kubelet continuously reports container/pod status back to the API server, which persists it to etcd — this is what shows up as <code class="inline">Running</code> in <code class="inline">kubectl get pods</code>.</li>
+  </ol>`
+},
+{
+  q: "What are static pods?",
+  tags:["control plane"],
+  a:`<p>Pods that are <strong>managed directly by the kubelet</strong> on a node, not by the API server. The kubelet watches a manifest directory (default <code class="inline">/etc/kubernetes/manifests</code>, set via <code class="inline">--pod-manifest-path</code> or <code class="inline">staticPodPath</code>) and creates/restarts pods purely from files sitting there — no scheduler, no controller involved.</p>
+  <p>The kubelet does create a read-only <strong>mirror pod</strong> on the API server so you can <code class="inline">kubectl get pods</code> and see it, but you can't manage it through the API — deleting the mirror pod just makes kubelet recreate it from the local manifest; the only way to change it is editing the file on disk (or removing it).</p>
+  <p><strong>Primary use:</strong> bootstrapping control plane components in kubeadm-style clusters — <code class="inline">kube-apiserver</code>, <code class="inline">kube-controller-manager</code>, <code class="inline">kube-scheduler</code>, and often <code class="inline">etcd</code> all run as static pods, which elegantly solves the chicken-and-egg problem of "what schedules the scheduler."</p>`
+},
+{
+  q: "How are the services on the master node deployed?",
+  tags:["control plane"],
+  a:`<p>Depends on the distribution, but the two common patterns:</p>
+  <ul>
+    <li><strong>kubeadm-style clusters (self-managed, RKE2 uses a variant of this):</strong> <code class="inline">kube-apiserver</code>, <code class="inline">kube-scheduler</code>, <code class="inline">kube-controller-manager</code>, and often <code class="inline">etcd</code> run as <strong>static pods</strong>, defined as manifests in <code class="inline">/etc/kubernetes/manifests</code> on the control plane node(s), started and supervised by the local kubelet.</li>
+    <li><strong>systemd services:</strong> some distros (RKE2/K3s in embedded mode, older setups) run these as plain systemd units/binaries instead of pods.</li>
+    <li><strong>Managed control plane (EKS, GKE, AKS):</strong> you don't see or manage this at all — the cloud provider runs the API server, scheduler, controller-manager and etcd in their own infrastructure (in EKS's case, AWS's own VPC), fronted by a managed, multi-AZ endpoint. You only interact with the API server endpoint; there's no "master node" in your account to SSH into.</li>
+  </ul>`
+},
+{
+  q: "How do StatefulSets scale and downscale?",
+  tags:["workloads"],
+  a:`<p>StatefulSets treat pods as an <strong>ordered, named sequence</strong> (<code class="inline">web-0</code>, <code class="inline">web-1</code>, <code class="inline">web-2</code>...) tied to a headless Service for stable DNS identity.</p>
+  <ul>
+    <li><strong>Scale up:</strong> pods are created <strong>one at a time, in ascending ordinal order</strong>. Pod <em>N+1</em> is only created once pod <em>N</em> is <code class="inline">Running</code> and <code class="inline">Ready</code>. Each gets its own PVC from the volumeClaimTemplate if not already present.</li>
+    <li><strong>Scale down:</strong> pods are terminated <strong>one at a time, in descending ordinal order</strong> (highest index first) — the controller waits for full termination before touching the next one.</li>
+    <li><strong>PVCs are retained</strong> by default when a pod is scaled down or deleted — that's the whole point (stable storage per identity). If it's scaled back up, the same ordinal pod re-attaches to its original PVC. Since Kubernetes 1.27+, <code class="inline">persistentVolumeClaimRetentionPolicy</code> lets you opt into automatic PVC deletion on scale-down or StatefulSet deletion instead.</li>
+    <li>You can set <code class="inline">podManagementPolicy: Parallel</code> to break the ordered guarantee and create/delete pods concurrently — useful when pods don't actually depend on startup order.</li>
+  </ul>`
+},
+{
+  q: "Difference between Deployments and ReplicaSets",
+  tags:["workloads"],
+  a:`<ul>
+    <li><strong>ReplicaSet:</strong> the low-level primitive. Its only job is "keep N pods matching this template running." No concept of rollout history, update strategy, or rollback.</li>
+    <li><strong>Deployment:</strong> a higher-level controller that manages ReplicaSets for you. When you update a Deployment's pod template, it creates a <em>new</em> ReplicaSet and orchestrates the transition from the old one (RollingUpdate or Recreate), while keeping old ReplicaSets around (scaled to 0) for rollback and revision history (<code class="inline">kubectl rollout history</code>, <code class="inline">kubectl rollout undo</code>).</li>
+  </ul>
+  <p>In practice: you should basically never create a bare ReplicaSet yourself — Deployments own that lifecycle.</p>`
+},
+{
+  q: "10 pods, 5 nodes — how do you guarantee exactly 2 pods per node?",
+  tags:["scheduling"],
+  a:`<p>Use a <strong>Pod Topology Spread Constraint</strong>, not pod anti-affinity (anti-affinity is really a 0-or-1-per-node tool, not "exactly N").</p>
+  <div class="flow">topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app: myapp</div>
+  <p>With 10 replicas across 5 nodes and <code class="inline">maxSkew: 1</code>, the scheduler keeps the difference between the most-loaded and least-loaded matching node at most 1 — which, with 10 pods over 5 nodes, forces an exact 2-2-2-2-2 split. <code class="inline">whenUnsatisfiable: DoNotSchedule</code> makes it a hard constraint rather than best-effort.</p>
+  <p>If you truly need it as a hard invariant regardless of scheduler quirks (node pressure, taints, etc.), a DaemonSet with 2 replicas per node isn't natively expressible — you'd instead run two DaemonSets, or accept that topology spread with <code class="inline">DoNotSchedule</code> is the correct declarative tool here.</p>`
+},
+{
+  q: "How do you maintain HA for your cluster and your pods?",
+  tags:["HA"],
+  a:`<p><strong>Control plane HA:</strong></p>
+  <ul>
+    <li>Multiple API server replicas behind a load balancer, spread across AZs.</li>
+    <li>etcd as an odd-numbered cluster (3 or 5 members) for quorum, ideally one member per AZ.</li>
+    <li>Multiple controller-manager and scheduler instances — they use leader election (a lease in etcd/API) so only one is active at a time, with automatic failover.</li>
+    <li>On managed platforms (EKS) this is handled for you across AZs already.</li>
+  </ul>
+  <p><strong>Worker node HA:</strong></p>
+  <ul>
+    <li>Node groups spread across multiple AZs, cluster autoscaler / Karpenter to replace failed capacity.</li>
+  </ul>
+  <p><strong>Pod / workload HA:</strong></p>
+  <ul>
+    <li><code class="inline">replicas ≥ 2</code>, spread with topology spread constraints or pod anti-affinity across nodes and zones.</li>
+    <li><strong>PodDisruptionBudgets</strong> so voluntary disruptions (drains, upgrades) don't take out too many replicas at once.</li>
+    <li>Readiness/liveness/startup probes so traffic only reaches healthy pods and crashed ones get restarted.</li>
+    <li>Resource requests/limits set correctly so the scheduler and kubelet make good placement/eviction decisions.</li>
+    <li>PriorityClasses on critical workloads so they preempt lower-priority ones under pressure instead of getting evicted themselves.</li>
+  </ul>`
+},
+{
+  q: "Node under disk/memory pressure — how do you keep important pods running and evict low-priority ones?",
+  tags:["scheduling","reliability"],
+  a:`<p>This is <strong>kubelet eviction</strong>, and kubelet ranks pods for eviction using two things in combination:</p>
+  <ol>
+    <li><strong>QoS class</strong> — evicted in this order: <code class="inline">BestEffort</code> first, then <code class="inline">Burstable</code> (ranked by how far usage exceeds requests), then <code class="inline">Guaranteed</code> last (only evicted if it's exceeding its own limits, or for system-critical reasons).</li>
+    <li><strong>PriorityClass</strong> — within the same QoS tier, lower-priority pods are evicted before higher-priority ones.</li>
+  </ol>
+  <p>So to protect a workload:</p>
+  <ul>
+    <li>Give it a high <strong>PriorityClass</strong>.</li>
+    <li>Set <code class="inline">requests == limits</code> for both CPU and memory to get it into the <strong>Guaranteed</strong> QoS class — this makes it the last thing evicted.</li>
+    <li>Give lower-priority/best-effort workloads no or loose requests so they naturally absorb the eviction first.</li>
+    <li>Tune kubelet's <code class="inline">--eviction-hard</code> / <code class="inline">--eviction-soft</code> thresholds so pressure is caught early rather than at the last second.</li>
+  </ul>
+  <p class="note">Eviction here is different from scheduler-level preemption — eviction is the kubelet reactively killing pods locally because a node resource is critically low; preemption is the scheduler proactively removing lower-priority pods to make room for a new higher-priority one at scheduling time.</p>`
+},
+{
+  q: "Same image tag re-pushed to the registry — will the already-running pod pull the new image?",
+  tags:["images"],
+  a:`<p><strong>No, not automatically.</strong> A pod that's already running keeps running the container it already started — nothing re-triggers a pull on a running pod.</p>
+  <p>The behavior that matters is <code class="inline">imagePullPolicy</code>, which only applies when a container is (re)created:</p>
+  <ul>
+    <li><code class="inline">IfNotPresent</code> (default for any tag other than <code class="inline">:latest</code>): if a new pod is scheduled to a node that already has that tag cached locally, it reuses the <strong>stale cached image</strong> — even though the registry now serves a different digest for that tag.</li>
+    <li><code class="inline">Always</code> (default for <code class="inline">:latest</code>): every time a container is created, the kubelet checks the registry and pulls if the digest differs.</li>
+    <li><code class="inline">Never</code>: only ever uses local images, fails if not present.</li>
+  </ul>
+  <p>So to actually roll out the new image: use a unique/immutable tag per build (best practice), or if you must reuse a tag, set <code class="inline">imagePullPolicy: Always</code> and force a rollout (<code class="inline">kubectl rollout restart deployment/x</code>) so new pods are created and re-evaluate the pull policy.</p>`
+},
+{
+  q: "How do you make sure manual node draining doesn't bring down your service?",
+  tags:["reliability","operations"],
+  a:`<ul>
+    <li><strong>PodDisruptionBudgets</strong> — <code class="inline">kubectl drain</code> respects PDBs and will refuse to evict a pod if doing so would violate <code class="inline">minAvailable</code>/<code class="inline">maxUnavailable</code>, effectively pausing the drain on that pod until it's safe.</li>
+    <li><strong>Run multiple replicas</strong>, spread across nodes/zones via topology spread constraints or anti-affinity, so a single node draining never takes the whole service down.</li>
+    <li><strong>Readiness probes</strong> so a pod is removed from Service endpoints before it actually stops accepting traffic.</li>
+    <li><strong>Graceful shutdown:</strong> set a realistic <code class="inline">terminationGracePeriodSeconds</code> and use a <code class="inline">preStop</code> hook (e.g. sleep a few seconds) to give kube-proxy/endpoint updates time to propagate before SIGTERM actually stops the process — avoids in-flight requests being dropped.</li>
+    <li><code class="inline">kubectl drain --ignore-daemonsets --delete-emptydir-data</code> so it doesn't hang on DaemonSet pods.</li>
+  </ul>`
+},
+{
+  q: "Is there a size limit on ConfigMaps and Secrets? What is it and why?",
+  tags:["storage","limits"],
+  a:`<p>Yes — <strong>1 MiB</strong> per ConfigMap/Secret object.</p>
+  <p><strong>Why:</strong> both are stored as whole objects in <strong>etcd</strong>, and etcd has a default maximum request/value size (<code class="inline">--max-request-bytes</code>, default 1.5 MiB) for performance and stability reasons — etcd is a replicated, low-latency key-value store, not built for large blobs. Every read/write of that object also gets sent whole to watchers (e.g. kubelet mounting it, or every controller watching ConfigMaps), so large objects amplify across the whole watch fan-out. Kubernetes caps ConfigMaps/Secrets at 1MiB to stay safely under etcd's ceiling and keep watch traffic reasonable. For actual bulk data, use object storage or a proper volume instead.</p>`
+},
+{
+  q: "How does one pod communicate to another pod?",
+  tags:["networking"],
+  a:`<p>The Kubernetes networking model guarantees a <strong>flat, NAT-less network</strong>: every pod gets its own unique IP, and any pod can reach any other pod's IP directly, cluster-wide, without address translation. This is implemented entirely by the <strong>CNI plugin</strong>, not the core of Kubernetes.</p>
+  <ul>
+    <li><strong>Same node:</strong> pods connect to a local bridge/virtual switch via veth pairs; traffic between two pods on the same node stays local to that bridge.</li>
+    <li><strong>Different nodes:</strong> depends on the CNI's data plane —
+      <ul>
+        <li><em>Overlay</em> (e.g. Calico/Flannel VXLAN, Cilium in tunnel mode): packets are encapsulated and sent over the underlying node network, decapsulated on the destination node.</li>
+        <li><em>Native routing</em> (e.g. AWS VPC CNI, Calico BGP mode): pod IPs are real, routable addresses within the VPC/underlay — no encapsulation, the packet is just routed like any other IP traffic, which is generally lower overhead.</li>
+      </ul>
+    </li>
+  </ul>`
+},
+{
+  q: "How does one pod communicate to another Service? Entire flow.",
+  tags:["networking"],
+  a:`<div class="flow">client pod → CoreDNS lookup → ClusterIP → kube-proxy (iptables/IPVS/eBPF) DNAT → backend pod IP → CNI routing → destination pod</div>
+  <ol>
+    <li>Client pod resolves the Service name (e.g. <code class="inline">my-svc.namespace.svc.cluster.local</code>) via <strong>CoreDNS</strong>, getting back the Service's stable <strong>ClusterIP</strong>.</li>
+    <li>Client sends a packet to that ClusterIP:port. The ClusterIP is <strong>virtual</strong> — nothing is actually listening on it.</li>
+    <li>The packet leaves the pod's netns and hits the node's networking stack, where <strong>kube-proxy</strong>'s rules intercept it — implemented as iptables rules, IPVS rules, or (with Cilium) eBPF programs, depending on the mode.</li>
+    <li>kube-proxy performs <strong>DNAT</strong>, rewriting the destination to one of the actual pod IPs backing that Service, chosen via a load-balancing algorithm (random for iptables, more algorithm choices for IPVS). The set of valid backends comes from the Service's <strong>EndpointSlice</strong> objects, which are kept in sync with matching Ready pods by the endpoint controller.</li>
+    <li>The now-DNAT'd packet is routed to the destination pod exactly like normal pod-to-pod traffic (via the CNI's routing/overlay).</li>
+    <li>Return traffic gets un-DNAT'd (conntrack) so the client still sees replies as coming from the ClusterIP.</li>
+  </ol>`
+},
+{
+  q: "How is a pod allocated an IP?",
+  tags:["networking"],
+  a:`<p>During pod sandbox creation, the kubelet calls the node's configured <strong>CNI plugin</strong> (via a CRI → CNI chain) to set up networking for the new network namespace. The CNI plugin's IPAM component allocates an IP from whatever pool it manages:</p>
+  <ul>
+    <li>Cluster-native CNIs (Calico, Flannel, Cilium overlay) allocate from a <strong>per-node pod CIDR block</strong> carved out of the cluster's overall pod CIDR.</li>
+    <li>AWS VPC CNI allocates a <strong>real VPC IP</strong> — a secondary private IP (or one from a delegated prefix) pre-attached to one of the node's ENIs, so the pod IP is directly routable in the VPC.</li>
+  </ul>
+  <p>The plugin configures the veth interface, assigns the IP, sets up routes, and returns the result to kubelet, which records it as the pod's status IP.</p>`
+},
+{
+  q: "What happens when no ServiceAccount is attached to the pod?",
+  tags:["security"],
+  a:`<p>It's not actually possible to have <em>no</em> ServiceAccount — every namespace has an auto-created <code class="inline">default</code> ServiceAccount, and any pod that doesn't specify <code class="inline">serviceAccountName</code> gets that one assigned automatically.</p>
+  <p>By default, a projected/bound token for that <code class="inline">default</code> SA is automounted into the pod at <code class="inline">/var/run/secrets/kubernetes.io/serviceaccount/</code> (unless <code class="inline">automountServiceAccountToken: false</code> is set). The pod <em>can</em> authenticate to the API server as that identity — but the <code class="inline">default</code> SA typically has <strong>no RBAC bindings</strong>, so any API call it makes will authenticate fine and then get denied at authorization (403 Forbidden), unless someone has explicitly bound a Role to it.</p>`
+},
+{
+  q: "How is a pod authenticated to the API server?",
+  tags:["security"],
+  a:`<ul>
+    <li>Kubelet mounts a <strong>bound ServiceAccount token</strong> (a signed JWT, obtained via the TokenRequest API — audience-scoped and time-limited, replacing the old long-lived Secret tokens) into the pod at <code class="inline">/var/run/secrets/kubernetes.io/serviceaccount/token</code>, along with the cluster CA cert and the namespace.</li>
+    <li>When the pod's process calls the API server, it presents that JWT as a <strong>Bearer token</strong>.</li>
+    <li>The API server's <strong>ServiceAccount token authenticator</strong> validates the JWT's signature (against the cluster's public signing key / OIDC issuer for the SA token), checks expiry and audience, and extracts the identity as <code class="inline">system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code>.</li>
+    <li>That identity is then passed to <strong>RBAC</strong> for authorization on the requested action.</li>
+  </ul>`
+},
+{
+  q: "What happens when etcd is down?",
+  tags:["control plane"],
+  a:`<ul>
+    <li><strong>Already-running pods keep running.</strong> Kubelets operate independently of etcd for the containers already scheduled to them — they don't need continuous etcd access to keep processes alive.</li>
+    <li>The <strong>API server becomes read/write-unavailable</strong> for anything that needs etcd (which is nearly everything) — <code class="inline">kubectl get/apply</code> will fail or hang.</li>
+    <li><strong>No new scheduling</strong>, no config changes, no status updates persisted, no rollouts.</li>
+    <li>Controllers stop reconciling (they can't read desired/actual state), so things like Deployment rollouts, HPA, and node health marking stall.</li>
+    <li>If it's a multi-member etcd cluster and you've merely <strong>lost quorum</strong> (e.g. 2 of 3 members down), the cluster is unavailable for reads/writes until quorum is restored — a single member being down is fine and tolerated.</li>
+    <li>If etcd's <strong>data is actually lost</strong> (not just unreachable), cluster state is gone and must be restored from a snapshot backup — this is why etcd backups are non-negotiable for self-managed clusters.</li>
+  </ul>`
+},
+{
+  q: "Is it possible to run Kubernetes without a scheduler?",
+  tags:["control plane"],
+  a:`<p>Yes. The default <code class="inline">kube-scheduler</code> is just a controller watching for pods with an unset <code class="inline">spec.nodeName</code> and writing a Binding once it picks a node — nothing else in the system hard-requires it.</p>
+  <ul>
+    <li>You can disable it entirely and manually set <code class="inline">spec.nodeName</code> on pod specs yourself — the kubelet on that node will pick it up and run it, same as normal.</li>
+    <li>Or you can run a <strong>custom/external scheduler</strong> (set via <code class="inline">spec.schedulerName</code> on the pod) — multiple schedulers can even coexist, each watching for pods addressed to it by name.</li>
+  </ul>`
+},
+{
+  q: "How does Kubernetes decide what node a pod goes to?",
+  tags:["scheduling"],
+  a:`<p>The default scheduler runs a two-phase algorithm per pod:</p>
+  <ol>
+    <li><strong>Filtering (predicates):</strong> eliminate nodes that can't run the pod at all — insufficient CPU/memory, taints without matching tolerations, nodeSelector/nodeAffinity mismatch, port conflicts, volume topology mismatch, etc. What's left is the feasible set.</li>
+    <li><strong>Scoring (priorities):</strong> rank the feasible nodes — factors include least/most requested resource balance, image locality (node already has the image cached), pod (anti-)affinity, topology spread constraints, inter-pod affinity. The node with the highest score wins; ties are broken semi-randomly to spread load.</li>
+  </ol>
+  <p>The whole thing is pluggable via the <strong>Scheduler Framework</strong> (extension points like <code class="inline">PreFilter</code>, <code class="inline">Filter</code>, <code class="inline">Score</code>, <code class="inline">Bind</code>), which is how custom schedulers and plugins hook in.</p>`
+},
+{
+  q: "What are taints and tolerations?",
+  tags:["scheduling"],
+  a:`<p><strong>Taints</strong> are applied to a <em>node</em> and repel pods away from it unless the pod explicitly tolerates them. <strong>Tolerations</strong> are applied to a <em>pod</em> and say "I'm okay being scheduled on a node with this taint."</p>
+  <p>Three effects:</p>
+  <ul>
+    <li><code class="inline">NoSchedule</code> — new pods without a matching toleration won't be scheduled here; existing pods are unaffected.</li>
+    <li><code class="inline">PreferNoSchedule</code> — soft version, scheduler tries to avoid it but will if necessary.</li>
+    <li><code class="inline">NoExecute</code> — repels new pods <em>and evicts already-running pods</em> that don't tolerate it (used for things like <code class="inline">node.kubernetes.io/not-ready</code>).</li>
+  </ul>
+  <p class="note">Tolerations only make a node <em>eligible</em> — they don't force scheduling there. If you want to pin pods to specific nodes, pair taints/tolerations (repel everyone else) with nodeAffinity/nodeSelector on the target pods (attract them there).</p>`
+},
+{
+  q: "In cloud, the master node is in AWS's managed VPC — how does it connect to worker nodes and vice versa?",
+  tags:["networking","cloud"],
+  a:`<p>Using EKS as the concrete example: the control plane (API server, etcd, controller-manager, scheduler) runs in an <strong>AWS-owned VPC</strong>, not your account's VPC.</p>
+  <ul>
+    <li>AWS attaches <strong>cross-account elastic network interfaces (ENIs)</strong> — sometimes called "Hyperplane ENIs" — into your VPC's subnets (the ones you chose when creating the cluster). These ENIs give the control plane a presence inside your VPC's network without a full VPC peering setup.</li>
+    <li><strong>Worker → master:</strong> kubelets, kube-proxy, and your workloads reach the API server via its endpoint (public and/or private, depending on your cluster's endpoint access config) — this is just an outbound HTTPS call over the VPC (private endpoint) or internet (public endpoint).</li>
+    <li><strong>Master → worker:</strong> when the API server needs to reach a kubelet directly (e.g. <code class="inline">kubectl exec</code>, <code class="inline">kubectl logs</code>, webhook calls to pods), it routes through those injected ENIs into your subnets to reach the node/kubelet port directly.</li>
+  </ul>
+  <p>You don't manage this connectivity yourself beyond choosing subnets, security groups, and endpoint access mode — AWS handles the actual cross-VPC plumbing.</p>`
+},
+{
+  q: "What is a PDB?",
+  tags:["reliability"],
+  a:`<p><strong>PodDisruptionBudget</strong> — declares the minimum availability (<code class="inline">minAvailable</code>) or maximum unavailability (<code class="inline">maxUnavailable</code>) you're willing to tolerate for a set of pods during <strong>voluntary disruptions</strong> — node drains, cluster upgrades, cluster-autoscaler scale-downs.</p>
+  <p>Tools like <code class="inline">kubectl drain</code> and the cluster autoscaler check PDBs before evicting a pod and will hold off if evicting would breach the budget. It does <strong>not</strong> protect against involuntary disruptions like a node crashing or being killed by the cloud provider — there's no budget that prevents hardware failure.</p>`
+},
+{
+  q: "What are PriorityClasses?",
+  tags:["scheduling"],
+  a:`<p>A cluster-scoped object that assigns an integer priority value (plus optional <code class="inline">globalDefault</code> and <code class="inline">preemptionPolicy</code>) to pods that reference it. Priority affects two things:</p>
+  <ul>
+    <li><strong>Scheduling order:</strong> higher-priority pending pods are considered before lower-priority ones.</li>
+    <li><strong>Preemption:</strong> if a high-priority pod can't be scheduled due to insufficient resources, the scheduler can evict (preempt) lower-priority pods on a node to make room, as long as doing so lets the higher-priority pod fit.</li>
+    <li>It also feeds into <strong>kubelet eviction</strong> ordering under node pressure — lower priority pods are evicted first (see the disk/memory pressure answer above).</li>
+  </ul>`
+},
+{
+  q: "What is CSI?",
+  tags:["storage"],
+  a:`<p><strong>Container Storage Interface</strong> — a standardized API that lets storage vendors write drivers for provisioning, attaching, and mounting volumes without their code living inside core Kubernetes. Before CSI, storage plugins were compiled directly into Kubernetes ("in-tree"); CSI moved that out-of-tree so vendors (EBS, EFS, Portworx, etc.) can ship and version their own drivers independently. A CSI driver typically runs as a Deployment (controller side — provisioning/attaching) plus a DaemonSet (node side — mounting) with a node-plugin container on every node.</p>`
+},
+{
+  q: "What is CNI?",
+  tags:["networking"],
+  a:`<p><strong>Container Network Interface</strong> — a standard spec/API for plugins that configure networking for containers: creating interfaces, assigning IPs, setting up routes. Kubernetes itself has no built-in pod networking implementation; it just calls whatever CNI plugin is installed on the node (Calico, Cilium, AWS VPC CNI, Flannel, etc.) at pod sandbox creation time. This is why "which CNI you run" is a real architectural choice, not a Kubernetes default.</p>`
+},
+{
+  q: "What happens when all IPs in the VPC are exhausted and you have pods to schedule?",
+  tags:["networking","cloud"],
+  a:`<p>With an IPAM-per-VPC-IP CNI (like the default AWS VPC CNI), if a node has no free secondary IP left to hand out (and no ENI/prefix slots available), the pod stays stuck in <code class="inline">ContainerCreating</code> — the CNI's IPAM can't satisfy the address request, so sandbox creation fails and retries. At the cluster level this looks like pods pending/stuck even though CPU/memory scheduling succeeded.</p>
+  <p>Fixes:</p>
+  <ul>
+    <li>Enable <strong>prefix delegation</strong> (see next answer) to massively increase IP density per ENI.</li>
+    <li>Add more subnets / a secondary CIDR to the VPC and configure custom networking so pods draw from a larger pool.</li>
+    <li>Switch to an overlay CNI (Cilium/Calico in VXLAN mode) that doesn't consume routable VPC IPs per pod at all.</li>
+    <li>Move to IPv6 where address exhaustion effectively isn't a concern.</li>
+  </ul>`
+},
+{
+  q: "What is prefix delegation? What's its use?",
+  tags:["networking","cloud"],
+  a:`<p>An AWS VPC CNI feature where, instead of assigning individual <strong>/32 secondary IPs</strong> one at a time to an ENI, the ENI is assigned a <strong>/28 IPv4 prefix (16 contiguous IPs)</strong> in one allocation.</p>
+  <p><strong>Why it matters:</strong> the old per-IP model was bottlenecked by EC2's low per-ENI secondary-IP limits, which capped pod density per node far below what CPU/memory could otherwise support, and generated a lot of EC2 API calls under churn. Prefix delegation lets each ENI slot back many more pods at once, dramatically raising max pods per node and reducing IP allocation latency and API throttling — it's usually the first thing you enable if you're hitting "pod pending, no IP addresses available" on larger instance types.</p>`
+},
+{
+  q: "How do you make pod-to-pod communication fast with a huge number of pods?",
+  tags:["networking","performance"],
+  a:`<ul>
+    <li><strong>Prefer native/direct routing over overlay:</strong> AWS VPC CNI (or Calico in BGP mode) avoids VXLAN encapsulation overhead compared to overlay CNIs — fewer CPU cycles per packet, no MTU tax from encapsulation headers.</li>
+    <li><strong>Move kube-proxy off iptables:</strong> at high pod/service counts, iptables rule evaluation is roughly linear and gets slow; IPVS scales much better, and an eBPF data plane (Cilium, or AWS VPC CNI's kube-proxy replacement mode) scales better still and avoids the kube-proxy hop pattern entirely.</li>
+    <li><strong>Fix IP allocation bottlenecks</strong> with prefix delegation so pod creation itself isn't throttled at scale.</li>
+    <li><strong>Reduce DNS latency</strong> with NodeLocal DNSCache so every pod isn't hammering CoreDNS over the network for every lookup.</li>
+    <li><strong>Topology-aware routing / topology spread</strong> to keep chatty pods in the same zone and avoid unnecessary cross-AZ hops (also cuts cross-AZ data transfer cost).</li>
+    <li>Tune <strong>MTU</strong> correctly for your CNI mode (especially important if running overlay).</li>
+  </ul>`
+},
+{
+  q: "Difference between ReplicaSets and ReplicationControllers",
+  tags:["workloads"],
+  a:`<p><strong>ReplicationController</strong> is the original, now-legacy primitive — it only supports simple <strong>equality-based</strong> label selectors (<code class="inline">key=value</code>).</p>
+  <p><strong>ReplicaSet</strong> is its replacement — functionally the same "keep N replicas running" job, but supports richer <strong>set-based</strong> selectors (<code class="inline">in</code>, <code class="inline">notin</code>, <code class="inline">exists</code>). Deployments are built on top of ReplicaSets, not ReplicationControllers. RC is effectively deprecated; there's no reason to use it in a new cluster.</p>`
+},
+{
+  q: "What are the different update strategies in Kubernetes?",
+  tags:["workloads"],
+  a:`<ul>
+    <li><strong>Deployment:</strong>
+      <ul>
+        <li><code class="inline">RollingUpdate</code> (default) — gradually replaces old pods with new ones, governed by <code class="inline">maxSurge</code> (how many extra pods above desired count) and <code class="inline">maxUnavailable</code> (how many can be down at once).</li>
+        <li><code class="inline">Recreate</code> — kills all old pods first, then creates all new ones. Causes downtime but avoids old/new versions running simultaneously — needed when the app can't tolerate mixed versions.</li>
+      </ul>
+    </li>
+    <li><strong>StatefulSet:</strong>
+      <ul>
+        <li><code class="inline">RollingUpdate</code> (default) — updates pods in reverse ordinal order, one at a time; supports <code class="inline">partition</code> for canary-style staged rollouts.</li>
+        <li><code class="inline">OnDelete</code> — new pods only get the updated spec when you manually delete the old ones; no automatic rollout.</li>
+      </ul>
+    </li>
+    <li><strong>DaemonSet:</strong>
+      <ul>
+        <li><code class="inline">RollingUpdate</code> (default) — replaces node agent pods gradually, respecting <code class="inline">maxUnavailable</code>.</li>
+        <li><code class="inline">OnDelete</code> — manual, same idea as StatefulSet.</li>
+      </ul>
+    </li>
+  </ul>`
+},
+{
+  q: "What is a DaemonSet? What are its uses? Give examples on master and worker nodes.",
+  tags:["workloads"],
+  a:`<p>A controller that ensures a copy of a pod runs on <strong>every node</strong> (or a selected subset via nodeSelector/affinity) — as nodes join the cluster, the DaemonSet automatically schedules a pod there; as nodes leave, that pod is garbage collected. It bypasses the normal scheduler's replica-counting logic — one per matching node is the whole point.</p>
+  <p><strong>Typical uses:</strong> node-level infrastructure/agents that need to exist everywhere:</p>
+  <ul>
+    <li><strong>CNI plugin</strong> — e.g. <code class="inline">aws-node</code> (AWS VPC CNI), <code class="inline">calico-node</code></li>
+    <li><strong>kube-proxy</strong> — often deployed as a DaemonSet</li>
+    <li><strong>CSI node plugin</strong> — the node-side component of storage drivers</li>
+    <li><strong>Log shippers</strong> — Fluentd, Fluent Bit, Vector</li>
+    <li><strong>Monitoring agents</strong> — node-exporter, Datadog/New Relic agent</li>
+    <li><strong>Security agents</strong> — Falco, runtime scanners</li>
+  </ul>
+  <p>On <strong>worker nodes</strong>: CNI agent, kube-proxy, CSI node plugin, log/metrics agents — all the "every node needs this running locally" pieces.<br>
+  On <strong>master/control-plane nodes</strong> (self-managed clusters): the CNI agent and kube-proxy DaemonSets typically also run there (control plane nodes need pod networking too, unless tainted/excluded), plus any cluster-wide monitoring agent you want present on control plane nodes as well.</p>`
+},
+{
+  q: "What's responsible for pod networking — CNI or kube-proxy? When does each come into play?",
+  tags:["networking"],
+  a:`<p>They handle <strong>two different jobs</strong>, and people often conflate them:</p>
+  <ul>
+    <li><strong>CNI</strong> is responsible for giving a pod its network identity in the first place: creating the network namespace's interface, assigning an IP, wiring up routes so pod-to-pod traffic works at all. It comes into play <strong>once, at pod sandbox creation time</strong> (and pod teardown).</li>
+    <li><strong>kube-proxy</strong> is responsible for implementing the <strong>Service abstraction</strong> — turning a virtual ClusterIP/NodePort into real traffic to one of the backing pod IPs. It comes into play <strong>continuously, for every packet destined to a Service VIP</strong>, and it continuously updates its rules (iptables/IPVS/eBPF) as Service endpoints change over the life of the cluster — it's not a one-time setup step like CNI.</li>
+  </ul>
+  <p>Put simply: CNI gets pods talking to each other at all; kube-proxy makes the Service load-balancing layer work on top of that.</p>`
+},
+{
+  q: "What are CRDs?",
+  tags:["extensibility"],
+  a:`<p><strong>Custom Resource Definitions</strong> — a way to extend the Kubernetes API with your own resource kinds (e.g. <code class="inline">Certificate</code>, <code class="inline">VirtualService</code>, <code class="inline">PostgresCluster</code>) that behave like first-class objects: stored in etcd, accessible via kubectl/API, subject to RBAC and admission control. By themselves CRDs are just schema + storage — the actual behavior comes from a paired <strong>controller/operator</strong> that watches the custom resource and reconciles real-world state to match it. This CRD + controller combo is the basis of the "operator pattern" (cert-manager, Istio, most database operators, ArgoCD's Application CRD, etc.).</p>`
+},
+{
+  q: "How does Kubernetes know a deployment template is \"right\"?",
+  tags:["control plane"],
+  a:`<p>It doesn't know it's semantically correct — it only validates <strong>structure</strong>, not intent:</p>
+  <ul>
+    <li><strong>Schema validation</strong> against the OpenAPI spec — both client-side (kubectl, against a cached schema) and server-side (API server) — catches things like wrong types, missing required fields, unknown fields (with strict validation).</li>
+    <li><strong>Admission control</strong> can enforce additional policy beyond schema — required labels, allowed registries, Pod Security Admission levels, custom policy via Kyverno/OPA Gatekeeper webhooks.</li>
+  </ul>
+  <p>What it explicitly does <em>not</em> catch at apply time: a non-existent image, a container command that will crash, wrong environment variables, application-level misconfiguration — those only surface later as runtime symptoms (<code class="inline">ImagePullBackOff</code>, <code class="inline">CrashLoopBackOff</code>) once the kubelet actually tries to run it.</p>`
+},
+{
+  q: "Pod to pod communication — the flow, again in detail",
+  tags:["networking"],
+  a:`<p>(Same mechanism as question 12, walked through as a literal packet path.)</p>
+  <div class="flow">pod A eth0 (veth) → node A bridge/route table → [same node: direct] OR [cross node: CNI routing/VXLAN via node A's NIC → physical/VPC network → node B's NIC → decapsulate if overlay] → node B bridge/route table → pod B eth0 (veth)</div>
+  <ul>
+    <li>Every pod's network namespace has a veth pair — one end in the pod, one end on the node (attached to a bridge or routed directly, depending on the CNI).</li>
+    <li><strong>Same node:</strong> the node's local bridge switches the packet directly to the destination pod's veth — never leaves the host.</li>
+    <li><strong>Cross node, overlay CNI:</strong> the packet is encapsulated (e.g. VXLAN header) and sent over the underlying node network to the destination node, which decapsulates it and delivers to the local pod.</li>
+    <li><strong>Cross node, native routing CNI</strong> (e.g. AWS VPC CNI): the pod IP is already a real, routable VPC address, so it's just routed like normal IP traffic — no encapsulation, lower overhead.</li>
+  </ul>`
+},
+{
+  q: "What are PV, PVC, and StorageClass?",
+  tags:["storage"],
+  a:`<ul>
+    <li><strong>PersistentVolume (PV):</strong> a cluster-scoped object representing an actual piece of provisioned storage (an EBS volume, NFS share, etc.) — created either manually by an admin (static provisioning) or automatically by a StorageClass's provisioner (dynamic provisioning).</li>
+    <li><strong>PersistentVolumeClaim (PVC):</strong> a namespaced <em>request</em> for storage made by a user/workload — "I need 10Gi, ReadWriteOnce, this StorageClass." The control plane binds it to a matching PV.</li>
+    <li><strong>StorageClass (SC):</strong> defines <em>how</em> to dynamically provision a PV when a PVC references it — which CSI provisioner to use, volume type/parameters (e.g. gp3, IOPS), and the reclaim/binding behavior.</li>
+  </ul>
+  <p>Flow: PVC references a StorageClass → StorageClass's provisioner (a CSI driver) creates a matching PV on demand → PVC binds to that PV → pod mounts the PVC.</p>`
+},
+{
+  q: "What are reclaim policies and what are their uses?",
+  tags:["storage"],
+  a:`<p>Defines what happens to the underlying storage (and the PV object) when its bound PVC is deleted:</p>
+  <ul>
+    <li><strong>Retain:</strong> the PV and underlying storage are kept even after the PVC is deleted — the PV moves to <code class="inline">Released</code> state and requires manual intervention to reuse or clean up. Used when data must survive accidental PVC deletion (databases, critical stateful data).</li>
+    <li><strong>Delete</strong> (default for dynamically provisioned volumes): the PV <em>and</em> the actual underlying storage (e.g. the EBS volume) are deleted automatically when the PVC is deleted. Convenient for ephemeral/non-critical workloads, dangerous if you didn't mean it.</li>
+    <li><strong>Recycle</strong> (deprecated): did a basic <code class="inline">rm -rf</code> scrub of the volume's contents and made it available again — replaced by dynamic provisioning, shouldn't be used today.</li>
+  </ul>`
+},
+{
+  q: "What is Quality of Service (QoS) for pods?",
+  tags:["scheduling"],
+  a:`<p>Kubernetes assigns every pod one of three QoS classes based purely on its containers' resource requests/limits — this class drives <strong>eviction priority</strong> under node resource pressure.</p>
+  <ul>
+    <li><strong>Guaranteed:</strong> every container has both CPU and memory <code class="inline">requests</code> <em>and</em> <code class="inline">limits</code> set, and requests == limits for each. Highest protection — evicted last, only if actually exceeding its own limits.</li>
+    <li><strong>Burstable:</strong> at least one container has a request or limit set, but the pod doesn't meet the Guaranteed criteria. Evicted after BestEffort, ranked by how far actual usage exceeds requested amounts.</li>
+    <li><strong>BestEffort:</strong> no requests or limits set at all, on any container. Lowest protection — first to be evicted under memory/disk pressure.</li>
+  </ul>
+  <p>This is exactly the mechanism referenced in the disk/memory pressure question above — QoS class is the primary signal, PriorityClass is the tiebreaker within a class.</p>`
+}
+];
+
+const contentEl = document.getElementById('content');
+const tocEl = document.getElementById('toc-list');
+
+QA.forEach((item, i) => {
+  const idx = i + 1;
+  const id = 'q' + idx;
+
+  const section = document.createElement('section');
+  section.className = 'q';
+  section.id = id;
+  section.innerHTML = `
+    <div class="q-head">
+      <div class="q-index">${idx}</div>
+      <h2>${item.q}</h2>
+    </div>
+    <div class="answer">
+      ${item.tags ? item.tags.map(t => `<span class="tag">${t}</span>`).join('') + '<br>' : ''}
+      ${item.a}
+    </div>
+  `;
+  contentEl.appendChild(section);
+
+  const li = document.createElement('li');
+  const plainQ = item.q.replace(/<[^>]+>/g,'');
+  li.innerHTML = `<a href="#${id}"><span class="toc-num">${String(idx).padStart(2,'0')}</span><span>${plainQ}</span></a>`;
+  tocEl.appendChild(li);
+});
+
+// active link highlighting on scroll
+const links = Array.from(document.querySelectorAll('.toc-list a'));
+const sections = Array.from(document.querySelectorAll('section.q'));
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    const link = document.querySelector(`.toc-list a[href="#${entry.target.id}"]`);
+    if (!link) return;
+    if (entry.isIntersecting) {
+      links.forEach(l => l.classList.remove('active'));
+      link.classList.add('active');
+    }
+  });
+}, { rootMargin: '-10% 0px -75% 0px' });
+sections.forEach(s => obs.observe(s));
+</script>
+</body>
+</html>
