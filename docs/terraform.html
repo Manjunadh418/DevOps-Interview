@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terraform Deep Dive — 31 Questions</title>
+<style>
+  :root{
+    --bg:#0a0e14;
+    --panel:#0f1420;
+    --panel2:#141222;
+    --line:#241f38;
+    --text:#c8d1e0;
+    --text-dim:#8a86a3;
+    --heading:#eef2f8;
+    --accent:#a37cf0;
+    --accent2:#5ee6b0;
+    --accent3:#ff9d5c;
+    --code-bg:#0d0f1a;
+    --mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.65;
+    font-size:15.5px;
+  }
+  a{color:var(--accent);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .shell{display:flex;min-height:100vh;}
+  nav.toc{
+    width:300px;
+    flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    padding:28px 20px 60px;
+    position:sticky;
+    top:0;
+    height:100vh;
+    overflow-y:auto;
+  }
+  nav.toc::-webkit-scrollbar{width:8px;}
+  nav.toc::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:6px;
+  }
+  .brand .mark{
+    width:26px;height:26px;flex-shrink:0;
+  }
+  .brand h1{
+    font-size:15px;
+    color:var(--heading);
+    margin:0;
+    font-weight:700;
+    letter-spacing:0.02em;
+  }
+  .brand-sub{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--text-dim);
+    margin:0 0 22px;
+    padding-left:36px;
+  }
+  .toc-list{list-style:none;margin:0;padding:0;}
+  .toc-list li{margin:0;}
+  .toc-list a{
+    display:flex;
+    gap:10px;
+    align-items:baseline;
+    padding:6px 8px;
+    border-radius:6px;
+    color:var(--text);
+    font-size:13px;
+    line-height:1.4;
+  }
+  .toc-list a:hover{background:var(--panel2);text-decoration:none;}
+  .toc-list a.active{background:var(--panel2);color:var(--heading);}
+  .toc-num{
+    font-family:var(--mono);
+    color:var(--accent);
+    font-size:11.5px;
+    flex-shrink:0;
+    width:22px;
+  }
+
+  main{
+    flex:1;
+    padding:56px 64px 120px;
+    max-width:900px;
+  }
+  header.hero{
+    margin-bottom:56px;
+    padding-bottom:32px;
+    border-bottom:1px solid var(--line);
+  }
+  header.hero .eyebrow{
+    font-family:var(--mono);
+    color:var(--accent2);
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    margin-bottom:14px;
+  }
+  header.hero h1{
+    font-size:38px;
+    color:var(--heading);
+    margin:0 0 14px;
+    font-weight:800;
+    letter-spacing:-0.01em;
+  }
+  header.hero p{
+    color:var(--text-dim);
+    font-size:16px;
+    max-width:640px;
+    margin:0;
+  }
+
+  section.q{
+    margin-bottom:52px;
+    scroll-margin-top:24px;
+  }
+  section.q .q-head{
+    display:flex;
+    align-items:flex-start;
+    gap:16px;
+    margin-bottom:16px;
+  }
+  section.q .q-index{
+    font-family:var(--mono);
+    color:var(--accent);
+    font-size:14px;
+    background:var(--panel2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    width:40px;
+    height:40px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+  }
+  section.q h2{
+    font-size:19px;
+    color:var(--heading);
+    margin:8px 0 0;
+    font-weight:700;
+    line-height:1.4;
+  }
+  .answer{
+    padding-left:56px;
+    color:var(--text);
+  }
+  .answer p{margin:0 0 12px;}
+  .answer ul, .answer ol{margin:0 0 12px;padding-left:20px;}
+  .answer li{margin-bottom:6px;}
+  .answer strong{color:var(--heading);font-weight:600;}
+  .flow{
+    font-family:var(--mono);
+    font-size:13px;
+    background:var(--code-bg);
+    border:1px solid var(--line);
+    border-left:3px solid var(--accent);
+    border-radius:6px;
+    padding:14px 16px;
+    margin:12px 0 16px;
+    color:var(--accent2);
+    overflow-x:auto;
+    white-space:pre;
+  }
+  code.inline{
+    font-family:var(--mono);
+    background:var(--panel2);
+    border:1px solid var(--line);
+    color:var(--accent3);
+    padding:1px 6px;
+    border-radius:4px;
+    font-size:0.88em;
+  }
+  .note{
+    font-size:13.5px;
+    color:var(--text-dim);
+    background:var(--panel2);
+    border-radius:6px;
+    padding:10px 14px;
+    margin-top:10px;
+    border-left:3px solid var(--accent3);
+  }
+  .tag{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--accent2);
+    background:rgba(94,230,176,0.08);
+    border:1px solid rgba(94,230,176,0.25);
+    padding:2px 8px;
+    border-radius:999px;
+    margin-right:6px;
+    margin-bottom:8px;
+  }
+
+  footer{
+    padding-left:56px;
+    color:var(--text-dim);
+    font-size:13px;
+    border-top:1px solid var(--line);
+    padding-top:24px;
+    margin-top:20px;
+  }
+
+  @media (max-width: 860px){
+    nav.toc{display:none;}
+    main{padding:40px 22px 100px;}
+    .answer{padding-left:0;margin-top:12px;}
+    footer{padding-left:0;}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <nav class="toc">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 100 100" fill="none">
+        <rect x="10" y="14" width="24" height="24" fill="#a37cf0"/>
+        <rect x="38" y="30" width="24" height="24" fill="#a37cf0" opacity="0.85"/>
+        <rect x="10" y="46" width="24" height="24" fill="#a37cf0" opacity="0.6"/>
+        <rect x="66" y="14" width="24" height="24" fill="#a37cf0" opacity="0.4"/>
+      </svg>
+      <h1>Terraform Deep Dive</h1>
+    </div>
+    <p class="brand-sub">31 questions · state → modules → drift</p>
+    <ul class="toc-list" id="toc-list"></ul>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <div class="eyebrow">Reference notes</div>
+      <h1>Terraform, end to end</h1>
+      <p>State management, backends, modules, drift, and the operational edge cases — written for someone already running Terraform in production, not a getting-started guide.</p>
+    </header>
+
+    <div id="content"></div>
+
+    <footer>Reference notes · Terraform · compiled for study, not exhaustive spec documentation.</footer>
+  </main>
+</div>
+
+<script>
+const QA = [
+{
+  q: "You no longer want Terraform to manage a piece of infrastructure — how do you do that?",
+  tags: ["state"],
+  a: `<p>Remove it from state <strong>without</strong> destroying the real resource:</p>
+  <div class="flow">terraform state rm 'aws_instance.example'</div>
+  <p>This drops the resource from the state file only — the actual cloud resource keeps running untouched, Terraform just stops tracking it. Also remove (or comment out) the corresponding resource block from your <code class="inline">.tf</code> config so a future <code class="inline">plan</code> doesn't try to recreate it.</p>
+  <p>Since Terraform 1.7 there's a declarative alternative — a <code class="inline">removed</code> block in config:</p>
+  <div class="flow">removed {
+  from = aws_instance.example
+  lifecycle { destroy = false }
+}</div>
+  <p>This is preferable in team workflows because it's reviewable in a PR, versus a one-off CLI command someone has to remember they ran.</p>`
+},
+{
+  q: "Terraform is slow creating resources — how do you debug it?",
+  tags: ["performance","debugging"],
+  a: `<ul>
+    <li>Turn on verbose logging: <code class="inline">TF_LOG=DEBUG terraform apply</code> (or <code class="inline">TRACE</code> for the most detail) and see where time is actually going — API call latency, provider overhead, or Terraform's own graph-walk.</li>
+    <li><strong>Check the dependency graph:</strong> unnecessary implicit or explicit <code class="inline">depends_on</code> forces resources to be created serially when they could run in parallel. <code class="inline">terraform graph</code> visualizes this.</li>
+    <li><strong>Parallelism:</strong> default is 10 concurrent operations — raise it with <code class="inline">terraform apply -parallelism=30</code> if Terraform itself is under-parallelizing. Lower it if you're actually hitting cloud API rate limits.</li>
+    <li><strong>Cloud-side throttling:</strong> DEBUG logs show HTTP 429s / retry backoff if the provider is being rate-limited — that's an account-level limit, not a Terraform bug.</li>
+    <li><strong>State size:</strong> one giant state file means every plan refreshes and diffs everything in it. Splitting into smaller, purpose-scoped states (network, compute, data) cuts per-run overhead significantly.</li>
+    <li>Some resource types are just inherently slow at the provider/API level (RDS instances, EKS clusters) — check the provider's known issues before assuming it's a config problem.</li>
+  </ul>`
+},
+{
+  q: "What is a meta-argument in Terraform?",
+  tags: ["language"],
+  a: `<p>An argument that can be used on <em>any</em> resource or module block, regardless of the resource's own type/schema — as opposed to arguments specific to that resource. The meta-arguments are:</p>
+  <ul>
+    <li><code class="inline">count</code> — create N instances</li>
+    <li><code class="inline">for_each</code> — create one instance per map/set element</li>
+    <li><code class="inline">provider</code> — select a specific (aliased) provider configuration</li>
+    <li><code class="inline">lifecycle</code> — controls create/destroy/update behavior</li>
+    <li><code class="inline">depends_on</code> — explicit dependency ordering</li>
+  </ul>`
+},
+{
+  q: "Difference between for_each and count — what to use when?",
+  tags: ["language"],
+  a: `<p><strong><code class="inline">count</code></strong> takes a number and creates that many resources, addressed by <strong>numeric index</strong> (<code class="inline">aws_instance.this[0]</code>). Remove an item from the middle of a list feeding <code class="inline">count</code> and every subsequent index shifts — Terraform interprets that as destroying and recreating everything after the removed item, not just the one you meant to remove.</p>
+  <p><strong><code class="inline">for_each</code></strong> takes a map or a set of strings and creates one resource per key, addressed by that <strong>stable key</strong> (<code class="inline">aws_instance.this["web"]</code>). Removing one key only affects that one resource — no reindexing, no collateral recreation.</p>
+  <p><strong>Rule of thumb:</strong> use <code class="inline">count</code> only for a fixed number of truly interchangeable resources where identity/order doesn't matter. Use <code class="inline">for_each</code> whenever items have a natural unique identifier — which is most real-world cases, making it the safer default.</p>`
+},
+{
+  q: "What is a provisioner block? What's its use?",
+  tags: ["language"],
+  a: `<p>A block attached to a resource that runs a script or command as part of that resource's creation or destruction — <code class="inline">local-exec</code>, <code class="inline">remote-exec</code>, <code class="inline">file</code>. It's used to bootstrap something Terraform's declarative model can't natively express — running a setup script on a freshly created VM, pushing a file up, triggering an external action on teardown.</p>
+  <p class="note">HashiCorp explicitly calls provisioners a "last resort" — they sit outside Terraform's plan/diff model (Terraform can't preview what a script will actually do), aren't idempotent by default, and make failures much harder to reason about. Prefer native provider resources, cloud-init/user-data, or a dedicated config management tool where possible.</p>`
+},
+{
+  q: "You've lost your Terraform state file — what do you do?",
+  tags: ["state","disaster recovery"],
+  a: `<ul>
+    <li><strong>Check for backups first.</strong> A remote backend like S3 with versioning enabled lets you pull a prior version of the state object. Local state also leaves a <code class="inline">terraform.tfstate.backup</code> from the last operation.</li>
+    <li>Terraform Cloud/Enterprise keeps state history built in — roll back to a previous version there.</li>
+    <li><strong>If it's genuinely gone,</strong> rebuild it resource by resource with <code class="inline">terraform import</code> against a fresh state (slow but reliable), or use a tool like <strong>Terraformer</strong> to bulk-generate both HCL and state from what's actually running in the account.</li>
+  </ul>
+  <p class="note">This is exactly why a remote backend with versioning + locking (S3 with versioning, or Terraform Cloud) is treated as non-negotiable in production — unversioned local state is a single point of catastrophic failure.</p>`
+},
+{
+  q: "You created a resource manually in the cloud — can you manage it with Terraform now?",
+  tags: ["state"],
+  a: `<p>Yes — <strong>import</strong> it. Write a matching resource block first (its shape needs to match the real resource), then either:</p>
+  <div class="flow"># classic CLI import
+terraform import aws_instance.web i-0123456789abcdef0
+
+# or, since Terraform 1.5, a declarative import block
+import {
+  to = aws_instance.web
+  id = "i-0123456789abcdef0"
+}</div>
+  <p>The <code class="inline">import</code> block is generally preferred now — it's reviewable in a plan/PR like any other change, and 1.5+ can even generate the matching HCL for you: <code class="inline">terraform plan -generate-config-out=generated.tf</code>, so you don't have to hand-write the resource block from scratch.</p>`
+},
+{
+  q: "When would you change or update modules?",
+  tags: ["modules"],
+  a: `<ul>
+    <li>The underlying provider adds or changes arguments you need (new feature, deprecated field).</li>
+    <li>Consumers need a new input/output the module doesn't currently expose.</li>
+    <li>Bug or security fixes in the module's own logic.</li>
+    <li>Refactoring for reuse as requirements diverge across teams/environments.</li>
+    <li>New compliance/policy requirements that need to be baked in for every consumer (e.g. enforcing encryption by default).</li>
+  </ul>
+  <p><strong>How:</strong> version modules with semver tags on their source repo, pin consumers to a specific version (<code class="inline">source = "git::...?ref=v1.4.0"</code> or a registry version constraint), bump deliberately per environment — test in dev/staging before moving the pin in prod — and review a module version bump like any other change, through a normal <code class="inline">plan</code>.</p>`
+},
+{
+  q: "What is Terraform state lock?",
+  tags: ["state"],
+  a: `<p>A mechanism that stops two concurrent Terraform operations from modifying state at the same time. Before <code class="inline">plan</code>/<code class="inline">apply</code> touches state, Terraform tries to acquire a lock; if another run already holds it, the new run blocks or errors out until the lock is released.</p>
+  <p>Implementation is backend-specific — the classic S3 backend needed a separate <strong>DynamoDB table</strong> for locking; Terraform 1.10+ added <strong>native S3 locking</strong> via conditional writes (<code class="inline">use_lockfile = true</code>), which removes the need for DynamoDB in new setups. Terraform Cloud/Enterprise has locking built in by default.</p>`
+},
+{
+  q: "What happens when there's no state lock in Terraform?",
+  tags: ["state"],
+  a: `<p>Two or more <code class="inline">apply</code> runs can read and write the state file <strong>concurrently</strong>, racing each other. Realistic outcomes:</p>
+  <ul>
+    <li><strong>Last write wins</strong> — one run's state update silently clobbers the other's, so Terraform's record of reality diverges from what's actually deployed.</li>
+    <li><strong>Duplicate resources</strong> — two runs both decide a resource doesn't exist yet and both create it.</li>
+    <li><strong>Corrupted/partial state</strong> — a write interrupted mid-flight by another concurrent write can leave the state file structurally inconsistent.</li>
+    <li>Downstream: subsequent plans behave unpredictably because state no longer reflects real infrastructure, often requiring manual reconciliation (<code class="inline">state rm</code>/<code class="inline">import</code>) to fix.</li>
+  </ul>`
+},
+{
+  q: "VPC created in one Terraform module, need its ID in another to create a machine — how?",
+  tags: ["modules","state"],
+  a: `<p>Depends on whether they're part of the same root module or separate state files:</p>
+  <ul>
+    <li><strong>Same root module (composition):</strong> just wire module outputs to module inputs directly —
+      <div class="flow">module "network" {
+  source = "./modules/network"
+}
+
+module "compute" {
+  source = "./modules/compute"
+  vpc_id = module.network.vpc_id
+}</div>
+    </li>
+    <li><strong>Separate root modules / separate state files:</strong> use the <code class="inline">terraform_remote_state</code> data source to read the network module's outputs from its backend —
+      <div class="flow">data "terraform_remote_state" "network" {
+  backend = "s3"
+  config = {
+    bucket = "my-tfstate"
+    key    = "network/terraform.tfstate"
+    region = "us-east-1"
+  }
+}
+
+resource "aws_instance" "app" {
+  subnet_id = data.terraform_remote_state.network.outputs.vpc_id
+}</div>
+      <p class="note">Alternative for looser coupling across teams: have the network module write the VPC ID to SSM Parameter Store or a similar shared store, and have the compute module read it from there via a data source instead of depending on the other team's state file directly.</p>
+    </li>
+  </ul>`
+},
+{
+  q: "What is alias in Terraform?",
+  tags: ["language","providers"],
+  a: `<p>Lets you define <strong>multiple configurations of the same provider</strong> — most commonly for multiple regions or accounts of the same cloud.</p>
+  <div class="flow">provider "aws" {
+  region = "us-east-1"
+}
+
+provider "aws" {
+  alias  = "us_west"
+  region = "us-west-2"
+}
+
+resource "aws_instance" "west_box" {
+  provider = aws.us_west
+  ...
+}</div>
+  <p>Without an alias, a resource uses the default (unaliased) provider config; specifying <code class="inline">provider = aws.us_west</code> routes that specific resource through the aliased configuration instead.</p>`
+},
+{
+  q: "Which is better: Terraform, CloudFormation, or ARM — and which would you prefer?",
+  tags: ["comparison"],
+  a: `<p>This one's genuinely a tradeoff rather than a strictly-better answer:</p>
+  <ul>
+    <li><strong>Terraform:</strong> cloud-agnostic (one tool across AWS/Azure/GCP/SaaS providers), large module registry and community, explicit plan/diff workflow. Downside: you own state management yourself (backend, locking, drift), and it's a step removed from each cloud's own native rollback/drift-detection tooling.</li>
+    <li><strong>CloudFormation (AWS-native):</strong> no state file to manage — AWS tracks it for you, has built-in drift detection and automatic rollback on failed stack updates, deep IAM integration, free. Downside: AWS-only, and StackSets/nested stacks get verbose fast in YAML/JSON.</li>
+    <li><strong>ARM (Azure-native):</strong> similar tradeoffs to CloudFormation but for Azure — largely superseded in practice by Bicep, which compiles down to ARM JSON with much nicer syntax.</li>
+  </ul>
+  <p>In practice: for a single-cloud shop, the native tool (CFT/Bicep) removes a whole category of operational overhead (state handling) that Terraform makes you own. For multi-cloud, hybrid, or anywhere you want one consistent workflow and a mature module ecosystem across many providers (not just infra — also SaaS like Datadog, GitHub, Kubernetes itself), Terraform tends to win out — which is the more common real-world reason teams pick it.</p>`
+},
+{
+  q: "How do you configure a backend in Terraform? Would you still use DynamoDB, or is there another option?",
+  tags: ["state","backend"],
+  a: `<div class="flow">terraform {
+  backend "s3" {
+    bucket       = "my-tfstate-bucket"
+    key          = "envs/prod/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true   # native S3 locking, Terraform 1.10+
+  }
+}</div>
+  <p>Historically, S3 backends paired with a separate <strong>DynamoDB table</strong> (<code class="inline">dynamodb_table = "tf-lock"</code>) purely for state locking, since S3 itself had no native locking primitive. As of Terraform 1.10, S3 supports <strong>native locking via conditional writes</strong> (<code class="inline">use_lockfile = true</code>), so a brand-new setup no longer strictly needs the DynamoDB table just for locking.</p>
+  <p>In practice: for existing infrastructure already running DynamoDB-based locking, there's no urgent need to migrate off it — it works fine. For new backends, native S3 locking is one less piece of infrastructure to provision and pay for.</p>`
+},
+{
+  q: "You have a list of Terraform resources and want only one deleted or updated — how?",
+  tags: ["operations"],
+  a: `<div class="flow">terraform destroy -target=aws_instance.web["app3"]
+terraform apply   -target=aws_instance.web["app3"]</div>
+  <p><code class="inline">-target</code> scopes the operation to just that resource address (and anything it depends on). It works, but HashiCorp treats it as a break-glass tool, not routine practice — it can leave state and config out of sync with each other since the rest of the plan wasn't reconciled in the same run, and repeated use tends to mask real drift.</p>
+  <p>The cleaner long-term fix if you find yourself doing this often: model the resources with <code class="inline">for_each</code> and a map so each one has a stable, addressable key — then you can remove/adjust a single map entry and let a normal <code class="inline">plan</code>/<code class="inline">apply</code> handle just that one resource without needing <code class="inline">-target</code> at all.</p>`
+},
+{
+  q: "You want to recreate one particular resource every time you run terraform apply — how?",
+  tags: ["operations"],
+  a: `<p>A few options depending on how automatic you want it:</p>
+  <ul>
+    <li><strong>One-off, manual trigger:</strong> <code class="inline">terraform apply -replace=aws_instance.web</code> (the modern replacement for the deprecated <code class="inline">terraform taint</code>).</li>
+    <li><strong>Automatic, every apply:</strong> force recreation via a lifecycle trigger tied to something that changes every run, e.g. a timestamp:
+      <div class="flow">resource "aws_instance" "web" {
+  # ...
+  lifecycle {
+    replace_triggered_by = [terraform_data.always_run.id]
+  }
+}
+
+resource "terraform_data" "always_run" {
+  triggers_replace = [timestamp()]
+}</div>
+    </li>
+  </ul>
+  <p>Be deliberate about this — forcing recreation on every apply is unusual outside specific cases (rotating an ephemeral resource, forcing a fresh bootstrap script run) and normally fights against Terraform's idempotency model.</p>`
+},
+{
+  q: "Where are Terraform modules stored?",
+  tags: ["modules"],
+  a: `<p>Wherever the <code class="inline">source</code> argument points — Terraform supports several origins:</p>
+  <ul>
+    <li><strong>Local paths</strong> — <code class="inline">source = "./modules/network"</code></li>
+    <li><strong>Terraform Registry</strong> (public registry.terraform.io, or a private registry) — <code class="inline">source = "terraform-aws-modules/vpc/aws"</code></li>
+    <li><strong>Git repositories</strong> — GitHub, GitLab, Bitbucket, or any git URL, optionally pinned with <code class="inline">?ref=v1.2.0</code></li>
+    <li><strong>Generic HTTP URLs</strong> pointing to an archive</li>
+    <li><strong>Cloud storage</strong> — S3 or GCS bucket URLs</li>
+  </ul>`
+},
+{
+  q: "How do you update the plugin/provider for Terraform?",
+  tags: ["providers"],
+  a: `<div class="flow">terraform init -upgrade</div>
+  <p>This re-resolves provider (and module) versions against the constraints in your <code class="inline">.tf</code> files, pulls the newest versions allowed by those constraints, and rewrites <code class="inline">.terraform.lock.hcl</code> to pin the new versions. Without <code class="inline">-upgrade</code>, a plain <code class="inline">terraform init</code> just respects whatever's already in the lock file.</p>`
+},
+{
+  q: "How many ways can you declare a Terraform variable, and what's the precedence order?",
+  tags: ["language","variables"],
+  a: `<p>From <strong>lowest to highest</strong> precedence (later sources override earlier ones):</p>
+  <ol>
+    <li><code class="inline">default</code> value in the <code class="inline">variable</code> block</li>
+    <li><code class="inline">TF_VAR_&lt;name&gt;</code> environment variables</li>
+    <li><code class="inline">terraform.tfvars</code> file (if present)</li>
+    <li><code class="inline">terraform.tfvars.json</code> file (if present)</li>
+    <li><code class="inline">*.auto.tfvars</code> / <code class="inline">*.auto.tfvars.json</code> files, processed in alphabetical order</li>
+    <li><code class="inline">-var</code> and <code class="inline">-var-file</code> CLI flags — <strong>highest precedence</strong>, and among multiple <code class="inline">-var</code>/<code class="inline">-var-file</code> flags on the same command line, the last one wins</li>
+  </ol>`
+},
+{
+  q: "What does terraform refresh do, and what's currently recommended instead?",
+  tags: ["state"],
+  a: `<p><code class="inline">terraform refresh</code> reconciles the <strong>state file</strong> with the real, current attributes of the actual infrastructure — it doesn't change any real resources, only updates Terraform's record of what they currently look like.</p>
+  <p class="note">HashiCorp now discourages running it as a standalone command, because it silently rewrites state with no review step — if reality has drifted, that drift gets baked into state without you seeing a diff first. The recommended approach is <code class="inline">terraform plan -refresh-only</code> (or <code class="inline">apply -refresh-only</code>), which shows you exactly what would change in state before you approve it — same underlying operation, but with a review gate.</p>`
+},
+{
+  q: "There are changes in the Terraform template but you want Terraform to ignore them — how?",
+  tags: ["language"],
+  a: `<div class="flow">resource "aws_instance" "web" {
+  # ...
+  lifecycle {
+    ignore_changes = [
+      tags,
+      ami,
+    ]
+  }
+}</div>
+  <p><code class="inline">ignore_changes</code> inside a <code class="inline">lifecycle</code> block tells Terraform to stop flagging drift/diffs on the listed attributes — useful when something outside Terraform (autoscaling, an external automation, manual ops tweak) legitimately manages that attribute. You can also pass <code class="inline">ignore_changes = all</code> to ignore every attribute on that resource (rare, usually a smell if you need the whole resource ignored).</p>`
+},
+{
+  q: "What are lifecycle blocks in Terraform?",
+  tags: ["language"],
+  a: `<p>A meta-argument block on a resource that controls its create/update/destroy behavior:</p>
+  <ul>
+    <li><code class="inline">create_before_destroy</code> — provisions the replacement resource before destroying the old one (avoids downtime on replace operations).</li>
+    <li><code class="inline">prevent_destroy</code> — makes <code class="inline">terraform destroy</code>/any plan that would destroy this resource fail outright — a safety rail for critical resources (prod databases, etc).</li>
+    <li><code class="inline">ignore_changes</code> — ignore drift on specific attributes (see above).</li>
+    <li><code class="inline">replace_triggered_by</code> — force replacement of this resource when a referenced value changes, even if none of this resource's own arguments changed.</li>
+  </ul>`
+},
+{
+  q: "What are triggers in Terraform?",
+  tags: ["language"],
+  a: `<p>Values that, when they change between runs, force a re-run of something — most commonly used with <code class="inline">null_resource</code> / <code class="inline">terraform_data</code>:</p>
+  <div class="flow">resource "terraform_data" "example" {
+  triggers_replace = [
+    var.deployment_hash
+  ]
+  provisioner "local-exec" {
+    command = "echo redeploying"
+  }
+}</div>
+  <p>Any change to a value in <code class="inline">triggers_replace</code> (or the older <code class="inline">triggers</code> map on <code class="inline">null_resource</code>) causes that resource to be destroyed and recreated, which re-runs any attached provisioners. It's how you force provisioner logic to fire again even though nothing in the "real" resource schema changed.</p>`
+},
+{
+  q: "Step by step: how do you create resources with Terraform?",
+  tags: ["workflow"],
+  a: `<ol>
+    <li><code class="inline">terraform init</code> — downloads required providers/modules, sets up the backend.</li>
+    <li><code class="inline">terraform validate</code> — optional syntax/internal-consistency check, no cloud calls.</li>
+    <li><code class="inline">terraform plan</code> — dry run; shows exactly what will be created/changed/destroyed, without touching anything.</li>
+    <li><code class="inline">terraform apply</code> — executes the plan, prompts for approval unless run with <code class="inline">-auto-approve</code> (typical in CI).</li>
+    <li><code class="inline">terraform destroy</code> — tears down everything Terraform manages in that state, when you're done with it.</li>
+  </ol>`
+},
+{
+  q: "What is Terraform Kitchen?",
+  tags: ["testing"],
+  a: `<p>Refers to <strong>Kitchen-Terraform</strong> — a plugin for Chef's Test Kitchen framework that lets you write integration tests against Terraform configurations: apply a config into a real (usually throwaway) environment, then assert on its actual state using InSpec, then tear it down.</p>
+  <p class="note">This tooling is largely legacy at this point. Most teams today reach for <strong>Terratest</strong> (Go-based, more flexible) or Terraform's own built-in <code class="inline">terraform test</code> command (native since 1.6, HCL-based test files) instead.</p>`
+},
+{
+  q: "How do you detect drift, and what do you do about it (or keep it)?",
+  tags: ["state","drift"],
+  a: `<p><strong>Detecting drift:</strong> run <code class="inline">terraform plan -refresh-only</code> (or a scheduled <code class="inline">terraform plan</code> in CI) — Terraform refreshes its view of real infrastructure and shows a diff against what's in state/config. Dedicated drift-detection tools (e.g. driftctl) can do this continuously across an account rather than per-run.</p>
+  <p><strong>To remove drift</strong> (bring infra back in line with your config): just run a normal <code class="inline">terraform apply</code> — since <code class="inline">apply</code> refreshes first, it'll revert the manually-changed attribute back to what's declared in code.</p>
+  <p><strong>To keep the drift</strong> (accept the manual change as the new desired state): update the <code class="inline">.tf</code> config to match what's actually deployed, then apply (no-op since config now matches reality) — or, if it's something that's expected to keep changing outside Terraform going forward, add it to <code class="inline">lifecycle { ignore_changes = [...] }</code> so Terraform stops flagging it at all.</p>`
+},
+{
+  q: "What are the different Terraform log levels, and how do you store the logs?",
+  tags: ["debugging"],
+  a: `<p>Set via the <code class="inline">TF_LOG</code> environment variable, from least to most verbose:</p>
+  <div class="flow">TRACE > DEBUG > INFO > WARN > ERROR</div>
+  <p><code class="inline">TRACE</code> is the most detailed (internal provider RPC calls, HTTP request/response bodies) and is the one actually used for deep debugging; <code class="inline">ERROR</code> is the quietest.</p>
+  <p><strong>Storing logs:</strong> set <code class="inline">TF_LOG_PATH=/path/to/terraform.log</code> alongside <code class="inline">TF_LOG</code> to write output to a file instead of just stdout. In CI, this is typically just captured as job output/artifact, or piped into whatever log aggregation the pipeline already ships to (CloudWatch, Datadog, etc).</p>`
+},
+{
+  q: "Given a directory with a Terraform state file, how do you know what resources were created?",
+  tags: ["state"],
+  a: `<div class="flow">terraform state list          # addresses of every resource in state
+terraform show                # full human-readable detail on all resources
+terraform state show &lt;addr&gt;   # full detail on one specific resource
+terraform show -json           # machine-readable JSON dump of state</div>
+  <p><code class="inline">state list</code> is the quickest first pass to see everything tracked; <code class="inline">show</code> gives you the actual attribute values (IDs, ARNs, etc). If the matching <code class="inline">.tf</code> config files aren't even present in the directory, the state file itself is still self-contained enough to answer this — you don't need the config to inspect what's in state.</p>`
+},
+{
+  q: "You changed the backend from local to S3 — how do you migrate the existing state?",
+  tags: ["state","backend"],
+  a: `<p>Update the <code class="inline">backend</code> block in your config to the new S3 config, then just run:</p>
+  <div class="flow">terraform init</div>
+  <p>Terraform detects that the backend configuration changed and prompts: <em>"Do you want to copy existing state to the new backend?"</em> — answering yes copies the local <code class="inline">terraform.tfstate</code> straight into the S3 bucket/key you configured, and all subsequent operations use the new backend. No manual state manipulation needed for the common case.</p>
+  <p>If you ever need to do it by hand instead (e.g. scripted migration): <code class="inline">terraform state pull &gt; state.json</code> to export, then <code class="inline">terraform state push state.json</code> against the newly configured backend.</p>`
+},
+{
+  q: "What is a null_resource, and when would you use it?",
+  tags: ["language"],
+  a: `<p>A resource type from the <code class="inline">hashicorp/null</code> provider that has <strong>no real infrastructure behind it</strong> — it exists purely as an anchor inside Terraform's graph, typically to attach provisioners or triggers to logic that isn't tied to any actual cloud resource.</p>
+  <p>Classic use: running a script whenever some unrelated set of inputs changes (e.g. re-running a deployment script when an application version variable changes), using its <code class="inline">triggers</code> map to control when it gets recreated.</p>
+  <p class="note">Since Terraform 1.4, the built-in <code class="inline">terraform_data</code> resource is the modern replacement for most <code class="inline">null_resource</code> use cases (no external provider dependency, plus supports <code class="inline">replace_triggered_by</code>-style behavior more natively via <code class="inline">triggers_replace</code>).</p>`
+},
+{
+  q: "What are remote-exec and local-exec provisioners?",
+  tags: ["language"],
+  a: `<ul>
+    <li><strong><code class="inline">local-exec</code>:</strong> runs a command on the machine <em>running Terraform</em> — your laptop, or the CI runner. Useful for things like notifying a webhook, writing a local file, or invoking some other CLI tool as part of the apply.</li>
+    <li><strong><code class="inline">remote-exec</code>:</strong> runs commands <em>on the resource that was just created</em>, via an SSH or WinRM <code class="inline">connection</code> block — typically used to bootstrap a freshly created VM (install packages, run a config script) right after it comes up.</li>
+  </ul>
+  <p>Both are subject to the same "last resort" guidance as provisioners generally — prefer cloud-init/user-data or a proper config management tool where the option exists, since provisioners aren't part of Terraform's plan/diff model.</p>`
+}
+];
+
+const contentEl = document.getElementById('content');
+const tocEl = document.getElementById('toc-list');
+
+QA.forEach((item, i) => {
+  const idx = i + 1;
+  const id = 'q' + idx;
+
+  const section = document.createElement('section');
+  section.className = 'q';
+  section.id = id;
+  section.innerHTML = `
+    <div class="q-head">
+      <div class="q-index">${idx}</div>
+      <h2>${item.q}</h2>
+    </div>
+    <div class="answer">
+      ${item.tags ? item.tags.map(t => `<span class="tag">${t}</span>`).join('') + '<br>' : ''}
+      ${item.a}
+    </div>
+  `;
+  contentEl.appendChild(section);
+
+  const li = document.createElement('li');
+  const plainQ = item.q.replace(/<[^>]+>/g,'');
+  li.innerHTML = `<a href="#${id}"><span class="toc-num">${String(idx).padStart(2,'0')}</span><span>${plainQ}</span></a>`;
+  tocEl.appendChild(li);
+});
+
+const links = Array.from(document.querySelectorAll('.toc-list a'));
+const sections = Array.from(document.querySelectorAll('section.q'));
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    const link = document.querySelector(`.toc-list a[href="#${entry.target.id}"]`);
+    if (!link) return;
+    if (entry.isIntersecting) {
+      links.forEach(l => l.classList.remove('active'));
+      link.classList.add('active');
+    }
+  });
+}, { rootMargin: '-10% 0px -75% 0px' });
+sections.forEach(s => obs.observe(s));
+</script>
+</body>
+</html>
