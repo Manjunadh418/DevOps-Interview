@@ -280,6 +280,219 @@ body.light{
 
 <script>
 const QA = [
+
+{
+  q: "How does the DaemonSet controller ensure one Pod per eligible node when all nodes are identical?",
+  tags:["workloads","scheduling","DaemonSet"],
+  a:`
+  <p>A <strong>Deployment</strong> maintains a replica count (for example, three Pods anywhere the scheduler can place them). A <strong>DaemonSet</strong> has a different contract: it maintains a Pod on each node that matches its eligibility rules.</p>
+  <div class="flow">DaemonSet controller
+      ↓
+  Determines eligible nodes
+      ↓
+  Creates one Pod for each node that needs one
+      ↓
+  Adds required node affinity targeting that node
+      ↓
+  kube-scheduler evaluates and binds each Pod
+      ↓
+  kubelet starts the Pod</div>
+  <p>The important mechanism is <strong>required node affinity on <code class="inline">metadata.name</code></strong>. Conceptually, a Pod intended for <code class="inline">worker-1</code> has this scheduling constraint:</p>
+  <div class="flow">affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchFields:
+          - key: metadata.name
+            operator: In
+            values:
+            - worker-1</div>
+  <p>Even if three nodes have identical CPU, memory, labels and taints, the affinity constraint means each generated Pod is eligible only for its designated node. The scheduler does not choose all three for the same node.</p>
+  <p><strong>What if the target node lacks resources?</strong> Its DaemonSet Pod remains Pending; it is not moved to another node, because that would break the one-per-node placement intent.</p>
+  <p><strong>What happens when nodes change?</strong> The controller creates a Pod for a newly eligible node and cleans up the Pod associated with a node that is removed or no longer eligible.</p>
+  <p><strong>Typical use cases:</strong> Fluent Bit/log shippers, node-exporter, security agents, CNI components, kube-proxy and CSI node plugins.</p>
+  <p class="note">Implementation detail: DaemonSet Pods normally use required node affinity so the default scheduler participates. In special cases where a DaemonSet is configured to use a scheduler name other than the default scheduler, the controller can set <code class="inline">spec.nodeName</code> directly. Avoid the absolute claim that DaemonSets never set nodeName.</p>
+  `
+},
+{
+  q: "How does the kube-scheduler know that a Pod needs scheduling? What does watch mean?",
+  tags:["control plane","scheduling","API server"],
+  a:`
+  <p>The scheduler watches the Kubernetes API for Pods that are <strong>unscheduled</strong> — in particular, Pods whose <code class="inline">spec.nodeName</code> is empty and that are assigned to that scheduler (via <code class="inline">spec.schedulerName</code>).</p>
+  <div class="flow">Pod created / updated
+        ↓
+  API server persists object in etcd
+        ↓
+  Scheduler's informer/watch observes Pod event
+        ↓
+  Pod enters scheduling queue
+        ↓
+  Filter feasible nodes → Score candidates
+        ↓
+  Bind Pod through API server
+        ↓
+  spec.nodeName is populated</div>
+  <p><strong>Watch</strong> is an API mechanism that streams object change events such as ADDED, MODIFIED and DELETED. Kubernetes clients commonly use list-and-watch/informers: they obtain an initial view, then maintain a local cache from watch events, reconnecting and relisting when needed. It is not simply a full-cluster poll every few seconds.</p>
+  <p>The Pod does not contact the scheduler itself. Controllers create API objects; control-plane components observe those objects and reconcile their responsibilities.</p>
+  <p>After binding, the kubelet on the assigned node observes the Pod and works with the container runtime and networking/storage components to start it.</p>
+  <p class="note">A Pod created with <code class="inline">spec.nodeName</code> already set bypasses normal scheduler placement. The scheduler has no node-selection decision to make for that Pod.</p>
+  `
+},
+{
+  q: "What are Kubernetes contexts and context groups? How are they used?",
+  tags:["kubectl","cluster access"],
+  a:`
+  <p>A <strong>kubectl context</strong> is a named combination of a cluster, a user (credentials), and an optional default namespace. Contexts live in your kubeconfig file.</p>
+  <div class="flow">current-context: dev
+  contexts:
+  - name: dev
+    context:
+      cluster: dev-cluster
+      user: dev-user
+      namespace: development</div>
+  <p>Use <code class="inline">kubectl config get-contexts</code> to list contexts, <code class="inline">kubectl config current-context</code> to see the active one, and <code class="inline">kubectl config use-context dev</code> to switch.</p>
+  <p><strong>Context groups</strong> is not a built-in Kubernetes or kubeconfig object. Some tools and team workflows use this phrase for collections of contexts (for example, production contexts grouped together in a UI or shell configuration). The underlying kubectl concept remains an individual context.</p>
+  <p>For safer operations, use explicit context and namespace flags on critical commands, such as <code class="inline">kubectl --context=dev -n development get pods</code>, and verify the current context before making changes.</p>
+  `
+},
+{
+  q: "What are Linux namespaces, and how do they work internally?",
+  tags:["Linux","containers"],
+  a:`
+  <p><strong>Linux namespaces</strong> are kernel features that provide isolated views of selected system resources to a process. They are a core building block of container isolation, alongside cgroups, capabilities, seccomp and filesystem isolation.</p>
+  <ul>
+    <li><strong>PID:</strong> isolates process ID number spaces.</li>
+    <li><strong>Network:</strong> isolates network devices, routes, firewall rules, sockets and port space.</li>
+    <li><strong>Mount:</strong> isolates mount-point views.</li>
+    <li><strong>UTS:</strong> isolates hostname and NIS domain name.</li>
+    <li><strong>IPC:</strong> isolates System V IPC and POSIX message queues.</li>
+    <li><strong>User:</strong> isolates user/group ID mappings and capabilities.</li>
+    <li><strong>Cgroup:</strong> isolates the view of cgroup roots.</li>
+    <li><strong>Time:</strong> isolates selected system clocks (where supported).</li>
+  </ul>
+  <p>When a process is created with <code class="inline">clone()</code> or moved using <code class="inline">setns()</code>, it can enter namespace contexts. The kernel then presents the relevant resource view according to the process's namespace membership. A process can inspect namespace references under <code class="inline">/proc/&lt;pid&gt;/ns/</code>.</p>
+  <div class="flow">Container process
+      ↓
+  Namespace membership → isolated view of resources
+      +
+  cgroups → resource accounting and limits
+      +
+  capabilities / seccomp / LSM → restrict operations</div>
+  <p>Namespaces provide isolation of visibility and naming; they do not by themselves impose CPU or memory limits. That is primarily the role of cgroups.</p>
+  `
+},
+{
+  q: "How do Kubernetes namespaces differ from Linux namespaces? What is their relationship?",
+  tags:["Linux","Kubernetes","containers"],
+  a:`
+  <p>The word <strong>namespace</strong> refers to two different layers:</p>
+  <ul>
+    <li><strong>Kubernetes namespace:</strong> an API-level logical partition for namespaced Kubernetes objects, such as Pods, Deployments, Services and ConfigMaps. It supports organization, RBAC scoping, quotas and policy boundaries. It is not a Linux kernel isolation primitive.</li>
+    <li><strong>Linux namespace:</strong> a kernel feature that isolates a process's view of resources such as PIDs, networking, mounts and users.</li>
+  </ul>
+  <div class="flow">Kubernetes namespace: team-a
+      ↓
+  Pod object(s) in the API
+      ↓
+  Kubelet asks runtime to create pod sandbox
+      ↓
+  Runtime configures Linux namespaces
+  (network, PID, IPC, mount, etc.)</div>
+  <p>A Kubernetes namespace does not automatically create a dedicated Linux network namespace for the whole Kubernetes namespace. Normally, each Pod has its own network namespace, while containers in the same Pod share that Pod network namespace. Containers in a Pod also share other configured sandbox namespaces according to the runtime and Pod settings.</p>
+  <p>Kubernetes namespaces are useful for multi-tenancy and management boundaries, but they are not a strong security boundary on their own. Combine RBAC, NetworkPolicy, Pod Security Admission, quotas and node/runtime isolation as appropriate.</p>
+  `
+},
+{
+  q: "How does a PodDisruptionBudget (PDB) work?",
+  tags:["availability","eviction","HA"],
+  a:`
+  <p>A <strong>PodDisruptionBudget</strong> specifies how many selected Pods must remain available, or how many may be unavailable, during <strong>voluntary disruptions</strong> that use the Eviction API — for example, a node drain.</p>
+  <div class="flow">PDB selector matches workload Pods
+      ↓
+  Eviction request arrives
+      ↓
+  API server checks PDB allowance
+      ↓
+  Allowed → Pod eviction proceeds
+  Denied  → eviction is rejected / drain waits</div>
+  <p>Example: a Deployment has 3 replicas and a PDB with <code class="inline">minAvailable: 2</code>. The disruption controller calculates the budget from healthy/desired Pods. One eviction can be allowed while two healthy Pods remain; another eviction is blocked until availability recovers.</p>
+  <div class="flow">apiVersion: policy/v1
+  kind: PodDisruptionBudget
+  metadata:
+    name: api-pdb
+  spec:
+    minAvailable: 2
+    selector:
+      matchLabels:
+        app: api</div>
+  <p>You can express the budget with either <code class="inline">minAvailable</code> or <code class="inline">maxUnavailable</code> (not both). Percentage values are supported. A PDB does not control voluntary actions that bypass the Eviction API, nor does it prevent involuntary failures such as a node crash. It also does not guarantee application-level correctness.</p>
+  <p class="note">A PDB is not a substitute for replicas, multi-zone placement, readiness probes or graceful shutdown. It protects against certain voluntary disruptions; it does not make a single-replica service highly available.</p>
+  `
+},
+{
+  q: "How do you deploy and manage an Amazon EKS cluster in an air-gapped environment?",
+  tags:["AWS","EKS","security","networking"],
+  a:`
+  <p>An <strong>air-gapped</strong> environment has no direct internet connectivity from the cluster or its workloads. The design is to make every dependency available through controlled private infrastructure and move artifacts across the boundary through an approved transfer process.</p>
+  <ol>
+    <li><strong>Plan the boundary:</strong> identify whether this is fully disconnected or merely private/no-internet. Define how source, images, packages, Helm charts and updates enter the environment.</li>
+    <li><strong>Prepare artifacts outside:</strong> obtain approved EKS-compatible container images, Helm charts, OS packages, add-on binaries and tooling. Pin versions and verify signatures/checksums and SBOMs.</li>
+    <li><strong>Mirror artifacts:</strong> transfer artifacts through the approved import process into private registries and repositories. Preserve image architectures, tags/digests and registry credentials.</li>
+    <li><strong>Build private networking:</strong> use private subnets, controlled routing, private DNS and the required VPC endpoints/private connectivity for AWS services used by the design. Do not assume every AWS API is available without an endpoint or a controlled route.</li>
+    <li><strong>Plan EKS control-plane access:</strong> configure the EKS cluster endpoint for private access and ensure administrators and automation can reach it through approved private connectivity.</li>
+    <li><strong>Bootstrap nodes:</strong> ensure node bootstrap, CNI, kube-proxy, CoreDNS, CSI and observability images are mirrored and resolvable before nodes join. Validate the chosen node OS and EKS add-on versions.</li>
+    <li><strong>Install add-ons and workloads:</strong> point Helm, GitOps and deployment tools to internal chart/image repositories. Disable implicit public image/chart pulls.</li>
+    <li><strong>Operate lifecycle:</strong> establish a repeatable process for importing security patches, rotating credentials/certificates, upgrading Kubernetes and add-ons, scanning images and backing up application data.</li>
+  </ol>
+  <p><strong>Validation checklist:</strong> test node creation without public egress, image pulls from the private registry, DNS, API access, CNI networking, EBS/EFS operations if used, logging/metrics, and recovery after a node replacement.</p>
+  <p class="note">EKS is an AWS-managed service. “Air-gapped EKS” needs a precise connectivity definition: a fully disconnected AWS control plane is not the same as a private cluster with no internet egress. Validate current EKS service, endpoint and add-on requirements against the target region and architecture before committing to the design.</p>
+  `
+},
+{
+  q: "What is the difference between a Deployment and a ReplicaSet? Why does Kubernetes need both?",
+  tags:["workloads","controllers"],
+  a:`
+  <p>A <strong>ReplicaSet</strong> maintains a target number of matching Pods. A <strong>Deployment</strong> manages ReplicaSets and provides declarative rollout and rollback behavior.</p>
+  <ul>
+    <li>ReplicaSet: replica count reconciliation — create missing Pods and remove excess Pods.</li>
+    <li>Deployment: creates a new ReplicaSet when the Pod template changes, scales old/new ReplicaSets during rollout, retains revision history and supports rollout status/undo.</li>
+  </ul>
+  <div class="flow">Deployment
+      ↓ manages
+  ReplicaSet v1  ← old revision
+  ReplicaSet v2  ← new revision
+      ↓ manages
+  Pods</div>
+  <p>Separating the responsibilities keeps the replica-maintenance primitive focused while the Deployment adds release-management behavior. In normal application delivery, create a Deployment rather than managing a ReplicaSet directly.</p>
+  `
+},
+{
+  q: "Explain the complete lifecycle of a Pod, from kubectl apply to termination.",
+  tags:["control plane","lifecycle","runtime"],
+  a:`
+  <p><strong>Creation:</strong> kubectl submits the Pod manifest to the API server. Authentication, authorization, admission and schema validation run; the API server persists the object in etcd.</p>
+  <p><strong>Scheduling:</strong> the scheduler observes the unscheduled Pod, filters and scores nodes, then binds it through the API. The assigned node is recorded in <code class="inline">spec.nodeName</code>.</p>
+  <p><strong>Node setup:</strong> kubelet observes the Pod assigned to its node, prepares volumes, asks the runtime through CRI to create the Pod sandbox, configures networking through the CNI integration, pulls images and starts containers.</p>
+  <p><strong>Running:</strong> kubelet monitors containers and probes, reports status and restarts containers according to the Pod restart policy. Controllers such as Deployments create replacement Pods when required; a Pod itself is not generally rescheduled to a different node.</p>
+  <p><strong>Termination:</strong> deletion sets a deletion timestamp and starts the grace period. Kubelet runs the container's <code class="inline">preStop</code> hook if configured, sends the configured stop signal (commonly SIGTERM), and eventually force-kills remaining processes after the grace period. Endpoint/traffic removal and graceful application shutdown should be designed together.</p>
+  <div class="flow">kubectl apply → API server → etcd
+      → scheduler → binding
+      → kubelet → volumes + CRI + CNI
+      → containers + probes + status
+      → deletion / grace period / shutdown</div>
+  `
+},
+{
+  q: "How does a PDB behave when a Deployment has only one replica during node drain or eviction?",
+  tags:["availability","PDB","troubleshooting"],
+  a:`
+  <p>With one healthy replica, a PDB such as <code class="inline">minAvailable: 1</code> allows <strong>zero</strong> voluntary evictions while that Pod is the only healthy matching Pod. A drain that tries to evict it is blocked by the Eviction API, and <code class="inline">kubectl drain</code> may wait or report that the Pod cannot be evicted.</p>
+  <p>If instead you configure <code class="inline">maxUnavailable: 1</code>, the PDB may allow that one Pod to be evicted, because the permitted unavailable count is one. This does not preserve availability: the application can have zero ready replicas until the controller creates and starts a replacement.</p>
+  <p><strong>Practical options:</strong> run at least two replicas, spread them across nodes/AZs, use readiness probes and a PDB that reflects the required availability, then drain. For a single-replica stateful or constrained workload, plan a maintenance window or an explicit downtime allowance.</p>
+  <p class="note">PDBs govern voluntary evictions; they do not block involuntary disruptions such as node failure, and they do not guarantee that a replacement Pod can schedule or become Ready.</p>
+  `
+},
+
 {
   q: "What happens when you run <code class='inline'>kubectl apply -f pod.yaml</code>? Entire flow.",
   tags: ["control plane","object lifecycle"],
