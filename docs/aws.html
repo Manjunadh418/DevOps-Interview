@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS IAM Deep Dive — Architect & DevOps Reference</title>
+<style>
+:root{--bg:#0a0e14;--panel:#0f1420;--panel2:#131926;--line:#1e2637;--text:#c8d1e0;--muted:#7c8797;--heading:#eef2f8;--accent:#ffb454;--green:#5ee6b0;--blue:#65a9ff;--code:#0d1220;--mono:'JetBrains Mono','Fira Code',ui-monospace,monospace;--sans:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.68 var(--sans)}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.shell{display:flex;min-height:100vh}
+nav{width:290px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);padding:26px 18px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:750;color:var(--heading);font-size:15px;margin-bottom:4px}.brand-sub{font:11px var(--mono);color:var(--muted);margin:0 0 20px}.toc{list-style:none;padding:0;margin:0}.toc li{margin:0}.toc a{display:block;padding:5px 8px;border-radius:5px;color:var(--text);font-size:12px;line-height:1.4}.toc a:hover,.toc a.active{background:var(--panel2);color:var(--heading);text-decoration:none}
+main{flex:1;max-width:1000px;padding:54px 60px 110px}.hero{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:42px}.eyebrow{font:11px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--green);margin-bottom:12px}.hero h1{font-size:38px;line-height:1.2;color:var(--heading);margin:0 0 13px}.hero p{max-width:760px;color:var(--muted);margin:0}.links{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px;font:12px var(--mono)}
+section{margin:0 0 46px;scroll-margin-top:24px}h2{font-size:21px;color:var(--heading);margin:0 0 14px}h3{font-size:16px;color:var(--heading);margin:22px 0 9px}p{margin:0 0 12px}ul,ol{padding-left:22px;margin:7px 0 14px}li{margin:0 0 6px}strong{color:var(--heading)}code{font: .88em var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--accent);padding:1px 5px;border-radius:4px}pre{font:12.5px/1.6 var(--mono);background:var(--code);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:7px;padding:15px;overflow:auto;color:var(--green);margin:12px 0 16px;white-space:pre}
+.note{font-size:13px;color:var(--muted);background:var(--panel2);border-left:3px solid var(--blue);padding:11px 14px;border-radius:5px;margin:13px 0}.warn{border-left-color:#ff7b72}.tag{display:inline-block;border:1px solid rgba(94,230,176,.25);background:rgba(94,230,176,.07);color:var(--green);border-radius:99px;padding:2px 8px;font:10px var(--mono);margin:0 5px 8px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0 18px}th,td{border:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}th{background:var(--panel2);color:var(--heading)}.flow{font:12px/1.8 var(--mono);background:var(--code);border:1px solid var(--line);padding:14px;border-radius:7px;overflow:auto;color:var(--green);margin:12px 0 16px}
+footer{border-top:1px solid var(--line);padding-top:20px;color:var(--muted);font-size:12px;margin-top:30px}
+@media(max-width:850px){nav{display:none}main{padding:38px 20px 80px}.hero h1{font-size:30px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav>
+  <div class="brand">AWS IAM Deep Dive</div>
+  <p class="brand-sub">IDENTITY · AUTHORIZATION · SECURITY</p>
+  <ul class="toc">
+    <li><a href="#overview">01 · IAM foundations</a></li>
+    <li><a href="#identities">02 · Users, groups, roles</a></li>
+    <li><a href="#policies">03 · IAM policy structure</a></li>
+    <li><a href="#types">04 · Policy types</a></li>
+    <li><a href="#evaluation">05 · Policy evaluation</a></li>
+    <li><a href="#resource">06 · Resource & cross-account</a></li>
+    <li><a href="#trust">07 · Trust policy & STS</a></li>
+    <li><a href="#workloads">08 · Workload identities</a></li>
+    <li><a href="#eks">09 · EKS: IRSA & Pod Identity</a></li>
+    <li><a href="#oidc">10 · GitHub Actions OIDC</a></li>
+    <li><a href="#guardrails">11 · Boundaries, SCP, RCP</a></li>
+    <li><a href="#abac">12 · ABAC vs RBAC</a></li>
+    <li><a href="#security">13 · Credentials & security</a></li>
+    <li><a href="#tools">14 · Analyzer & troubleshooting</a></li>
+    <li><a href="#design">15 · Architecting IAM</a></li>
+    <li><a href="#labs">16 · Practical labs</a></li>
+    <li><a href="#floci">17 · Floci local practice</a></li>
+    <li><a href="#questions">18 · Interview questions</a></li>
+    <li><a href="#scenarios">19 · Scenario questions</a></li>
+    <li><a href="#capstone">20 · Capstone project</a></li>
+    <li><a href="#checklist">21 · Quick reference</a></li>
+  </ul>
+</nav>
+<main>
+<header class="hero">
+  <div class="eyebrow">AWS · Interview preparation · Architect level</div>
+  <h1>AWS IAM: from fundamentals to secure platform architecture</h1>
+  <p>A practical reference for DevOps and Cloud Engineers. Understand identity and authorization, design secure workload access, troubleshoot AccessDenied errors, practise locally with Floci where supported, and validate cloud-specific behavior in a real AWS sandbox.</p>
+  <div class="links">
+    <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/">IAM User Guide ↗</a>
+    <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html">Policy testing ↗</a>
+    <a href="https://floci.dev/">Floci project ↗</a>
+    <a href="https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html">EKS IRSA ↗</a>
+  </div>
+</header>
+
+<section id="overview">
+<h2>01. What is AWS IAM and why do we need it?</h2>
+<p><strong>AWS Identity and Access Management (IAM)</strong> controls authentication-related identities and authorization to AWS APIs and resources. It answers two fundamental questions: <strong>who is making the request?</strong> and <strong>what is that identity allowed to do?</strong></p>
+<div class="flow">Human / workload identity → credentials or federation → AWS API request
+→ authentication → authorization policy evaluation → allow or deny → API action</div>
+<ul>
+<li><strong>Authentication:</strong> establishes the caller identity, for example a federated engineer or an EC2 role session.</li>
+<li><strong>Authorization:</strong> checks whether the caller may perform an action such as <code>s3:GetObject</code> on a specific object.</li>
+<li><strong>Governance:</strong> permission boundaries and AWS Organizations policies constrain the maximum access.</li>
+<li><strong>Audit:</strong> CloudTrail records supported AWS API activity and the identity context.</li>
+</ul>
+<p>IAM is not a network firewall and does not replace application-level authorization. A secure design uses distinct identities, short-lived credentials and least privilege for every human and workload.</p>
+</section>
+
+<section id="identities">
+<h2>02. IAM users, groups, roles and policies</h2>
+<table><tr><th>Construct</th><th>Purpose</th><th>Typical use</th></tr>
+<tr><td>IAM user</td><td>Long-lived IAM identity with credentials</td><td>Legacy integration or exceptional local identity; prefer federation for people</td></tr>
+<tr><td>IAM group</td><td>Collection of IAM users for permission assignment</td><td>Organize legacy users by job function</td></tr>
+<tr><td>IAM role</td><td>Assumable identity that provides temporary role-session credentials</td><td>EC2, Lambda, EKS, CI/CD, cross-account and federation</td></tr>
+<tr><td>IAM policy</td><td>JSON document containing permissions or constraints</td><td>Define allowed/denied actions, resources and conditions</td></tr></table>
+<p><strong>Important:</strong> Groups are not principals and cannot be assumed. A role is an identity designed to be assumed by a trusted principal; it is not simply a user with a different name. Users may belong to multiple groups, and their effective access is influenced by all applicable policies and constraints.</p>
+<p>For workforce access, prefer IAM Identity Center or federation with an external identity provider rather than creating individual IAM users. For workloads, prefer roles and temporary credentials over embedded access keys.</p>
+</section>
+
+<section id="policies">
+<h2>03. What is an IAM policy? Explain the JSON structure.</h2>
+<p>A policy is a JSON document describing permissions or constraints. A standard statement includes Effect, Action, Resource and optionally Condition.</p>
+<pre>{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "ReadCompanyArtifacts",
+    "Effect": "Allow",
+    "Action": ["s3:ListBucket"],
+    "Resource": "arn:aws:s3:::company-artifacts"
+  }]
+}</pre>
+<ul>
+<li><strong>Version:</strong> policy language version, normally <code>2012-10-17</code>.</li>
+<li><strong>Statement:</strong> one or more permission statements.</li>
+<li><strong>Sid:</strong> optional statement identifier.</li>
+<li><strong>Effect:</strong> <code>Allow</code> or <code>Deny</code>.</li>
+<li><strong>Action / NotAction:</strong> actions included or excluded.</li>
+<li><strong>Resource / NotResource:</strong> resources included or excluded. Some actions do not support resource-level permissions and require <code>*</code>.</li>
+<li><strong>Condition:</strong> context keys and operators, such as source IP, MFA, tags, encryption or organization ID.</li>
+</ul>
+<p>Do not confuse policy language Version with the version history of a managed policy. Use narrow actions, exact resource ARNs and conditions where the service supports them.</p>
+<h3>Example: allow read access to one S3 bucket and its objects</h3>
+<pre>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::company-artifacts"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": "arn:aws:s3:::company-artifacts/reports/*"
+    }
+  ]
+}</pre>
+<p>Bucket-level actions and object-level actions use different ARN formats. Listing the bucket is not the same permission as reading an object.</p>
+</section>
+
+<section id="types">
+<h2>04. IAM policy types</h2>
+<ul>
+<li><strong>Identity-based policies:</strong> attached to users, groups or roles; describe what the identity can do.</li>
+<li><strong>Resource-based policies:</strong> attached to supported resources such as S3 buckets, SQS queues, SNS topics, KMS keys and Lambda functions; identify which principals may access the resource.</li>
+<li><strong>Permissions boundaries:</strong> set the maximum permissions an IAM user or role can receive from identity-based policies.</li>
+<li><strong>Service Control Policies (SCPs):</strong> set maximum available permissions for principals in member accounts in AWS Organizations. They do not grant permissions.</li>
+<li><strong>Resource Control Policies (RCPs):</strong> set maximum permissions that can be granted on resources in member accounts for supported services.</li>
+<li><strong>Session policies:</strong> further restrict permissions for supported assumed-role or federated sessions.</li>
+<li><strong>VPC endpoint policies:</strong> control which principals, actions and resources can use a particular VPC endpoint; they do not replace identity or resource policies.</li>
+</ul>
+<p>AWS-managed policies are maintained by AWS. Customer-managed policies are maintained in your account and can be versioned. Inline policies are embedded in one identity. Reusable customer-managed policies are generally preferable for standard permission sets.</p>
+</section>
+
+<section id="evaluation">
+<h2>05. How does IAM policy evaluation work?</h2>
+<p>A request is implicitly denied unless the applicable authorization model produces an Allow. An applicable explicit Deny overrides an Allow.</p>
+<div class="flow">Default: implicit deny
+        ↓
+Evaluate applicable identity / resource permissions and constraints
+        ↓
+Any applicable explicit Deny? ── YES → DENY
+        ↓ NO
+Required Allow present and no limiting guardrail? ── YES → ALLOW
+        ↓ NO
+       DENY</div>
+<ul>
+<li><strong>Implicit deny:</strong> no applicable Allow was found.</li>
+<li><strong>Explicit deny:</strong> a matching Deny applies; an Allow elsewhere cannot override it.</li>
+<li><strong>Multiple identity policies:</strong> applicable Allows are generally combined, subject to explicit Denies and limiting policies.</li>
+<li><strong>Boundaries, SCPs, RCPs and session policies:</strong> impose maximum-permission constraints where applicable.</li>
+</ul>
+<div class="note warn">Do not reduce every IAM request to one universal intersection formula. Resource-policy behavior depends on principal type and same-account versus cross-account context. KMS key policies, role sessions and service-specific authorization add important nuances. Check the AWS evaluation logic for the exact request type.</div>
+</section>
+
+<section id="resource">
+<h2>06. Identity-based vs resource-based policies and cross-account access</h2>
+<p>An identity-based policy is attached to a principal and describes what it may access. A resource-based policy is attached to a resource and names the principals that may access it.</p>
+<p><strong>Same account:</strong> for many services, a resource policy can grant access directly to a principal. The exact interaction with identity policies and implicit denies differs for IAM users, IAM role ARNs and assumed-role session principals.</p>
+<p><strong>Cross account:</strong> typically, the caller's account must authorize the caller to make the request and the resource-owning account must trust or authorize that external principal. A common pattern is a role in Account B that trusts a principal from Account A, plus an identity policy in A allowing <code>sts:AssumeRole</code> on that exact role ARN. The role in B then has scoped permissions to resources in B.</p>
+<div class="flow">Account A (source identity)                    Account B (target)
+Caller policy: sts:AssumeRole ───────────────→ Trust policy accepts caller
+                                                Target role permissions
+                  ←──── temporary role credentials
+Caller uses target role session to access B resources</div>
+<p>Always check service support and the specific resource-policy semantics. S3 bucket policies and KMS key policies are common sources of confusion.</p>
+</section>
+
+<section id="trust">
+<h2>07. Trust policies, STS and AssumeRole</h2>
+<p>A role has two distinct policy questions:</p>
+<ul><li><strong>Trust policy (assume-role policy):</strong> who is allowed to assume the role? It identifies trusted principals and permits actions such as <code>sts:AssumeRole</code>, <code>sts:AssumeRoleWithWebIdentity</code> or <code>sts:AssumeRoleWithSAML</code>.</li><li><strong>Permissions policies:</strong> once assumed, what AWS actions can the role session perform?</li></ul>
+<p>Example EC2 trust policy:</p>
+<pre>{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": {"Service": "ec2.amazonaws.com"},
+    "Action": "sts:AssumeRole"
+  }]
+}</pre>
+<p>This permits the EC2 service principal to assume the role. It does not grant S3 or EC2 API permissions. Those permissions belong in policies attached to the role.</p>
+<p><strong>AWS Security Token Service (STS)</strong> issues temporary credentials for a session. An AssumeRole call returns an access key ID, secret access key, session token and expiration time.</p>
+<pre>aws sts assume-role \
+  --role-arn arn:aws:iam::222233334444:role/ReadOnlyAuditRole \
+  --role-session-name audit-lab</pre>
+<p>Never print, commit or paste the returned secret key or session token into tickets or source control. Session duration is constrained by the role's maximum session duration and the relevant STS/API flow.</p>
+</section>
+
+<section id="workloads">
+<h2>08. Workload identities: EC2, Lambda and containers</h2>
+<h3>EC2 instance profile</h3>
+<p>EC2 applications should use an IAM role rather than stored static access keys. An <strong>instance profile</strong> is the container through which an IAM role is associated with an EC2 instance.</p>
+<div class="flow">EC2 instance → instance profile → IAM role
+→ EC2 Instance Metadata Service (IMDS)
+→ temporary role credentials → AWS SDK / CLI</div>
+<ul><li>The role trust policy allows the EC2 service principal to assume the role.</li><li>The role permissions grant only required actions.</li><li>EC2 exposes rotating temporary credentials through IMDS; SDK credential providers retrieve and refresh them.</li><li>Prefer IMDSv2 and restrict metadata access from untrusted processes and containers.</li></ul>
+<h3>Lambda execution role</h3>
+<p>A Lambda execution role is assumed by the Lambda service when the function runs. Its trust policy allows <code>lambda.amazonaws.com</code> to assume it; permission policies grant the function access to required services. A function reading one S3 prefix should receive scoped object permissions, plus the required logging permissions. VPC-connected functions may need permissions for network interface management.</p>
+<h3>ECS task role vs task execution role</h3>
+<p>The <strong>task role</strong> is the identity used by application code inside the container. The <strong>task execution role</strong> is used by the ECS agent/Fargate platform for tasks such as pulling images and publishing logs. Do not mix their responsibilities.</p>
+</section>
+
+<section id="eks">
+<h2>09. IAM with Amazon EKS: IRSA and EKS Pod Identity</h2>
+<p>Kubernetes RBAC controls what a workload can do to the Kubernetes API. IAM controls what an AWS identity can do to AWS APIs. They are separate authorization systems.</p>
+<h3>IRSA — IAM Roles for Service Accounts</h3>
+<p>The EKS cluster has an OIDC issuer. An IAM OIDC provider is configured for it. A role trust policy uses <code>sts:AssumeRoleWithWebIdentity</code> with conditions restricting the token audience and subject, for example <code>system:serviceaccount:payments:processor</code>. The pod uses a Kubernetes service account associated with that role.</p>
+<h3>EKS Pod Identity</h3>
+<p>EKS Pod Identity uses an EKS Pod Identity Agent and an association between a cluster, namespace/service account and IAM role. It has a different credential-delivery and trust setup from IRSA. Check regional, cluster and SDK compatibility before adoption.</p>
+<p>Give each application its own service account and role where practical. For example, a reporting pod receives read-only access to a particular S3 prefix, while an event publisher can send to one SNS topic. Avoid sharing a powerful node role with every pod.</p>
+</section>
+
+<section id="oidc">
+<h2>10. GitHub Actions → AWS using OIDC</h2>
+<p>Use GitHub's OIDC identity provider to exchange a short-lived workflow identity token for an AWS role session. This avoids keeping long-lived AWS access keys in GitHub secrets.</p>
+<ol>
+<li>Create an IAM OIDC provider for <code>token.actions.githubusercontent.com</code> in the AWS account.</li>
+<li>Create a role whose trust policy allows <code>sts:AssumeRoleWithWebIdentity</code>.</li>
+<li>Restrict the trust policy with the expected audience (<code>sts.amazonaws.com</code>) and a narrowly scoped subject claim: exact repository and branch or GitHub environment.</li>
+<li>Grant the role only the deployment permissions required.</li>
+<li>Set workflow permissions to include <code>id-token: write</code> and use the AWS credentials action to assume the role.</li>
+</ol>
+<p>Separate plan and apply roles or environments where appropriate. Protect production environments with approvals and branch restrictions. Avoid wildcard repository or branch subjects.</p>
+</section>
+
+<section id="guardrails">
+<h2>11. Permissions boundaries, SCPs and RCPs</h2>
+<table><tr><th>Control</th><th>Attached to</th><th>What it constrains</th><th>Does it grant access?</th></tr>
+<tr><td>Permissions boundary</td><td>IAM user or role</td><td>Maximum permissions identity policies can grant to that principal</td><td>No</td></tr>
+<tr><td>SCP</td><td>Organization root, OU or account</td><td>Maximum permissions available to principals in member accounts</td><td>No</td></tr>
+<tr><td>RCP</td><td>Organization root, OU or account</td><td>Maximum permissions that can be granted on resources in member accounts for supported services</td><td>No</td></tr>
+<tr><td>Session policy</td><td>Supported role/federated session</td><td>Session's effective permissions</td><td>No</td></tr></table>
+<p>A principal still needs an applicable Allow. An SCP is not an account-level permission grant. In particular, do not attach a new deny SCP broadly without checking required service operations, account management and recovery paths. Test on a disposable member account.</p>
+</section>
+
+<section id="abac">
+<h2>12. ABAC vs RBAC</h2>
+<p><strong>RBAC</strong> grants access based on job or workload roles, such as DeveloperReadOnly or ProductionOperator. <strong>ABAC</strong> uses attributes/tags on principals and resources with policy conditions.</p>
+<p>ABAC example: allow a role to access resources only when <code>aws:PrincipalTag/Project</code> matches <code>aws:ResourceTag/Project</code>. This can scale across many projects, but only if tagging is governed and untrusted users cannot assign privileged tags.</p>
+<p>RBAC is often easier for a small, stable set of job functions. ABAC can reduce policy sprawl in dynamic environments. Many organizations use both: roles establish a broad job function; attributes narrow access by team, project, environment or data classification.</p>
+</section>
+
+<section id="security">
+<h2>13. Credential management and IAM security best practices</h2>
+<ul>
+<li>Prefer IAM Identity Center or federation for workforce access; require MFA and centralized lifecycle management.</li>
+<li>Prefer roles and temporary credentials for workloads, automation and cross-account access.</li>
+<li>Protect the root user with MFA and secure recovery controls; do not create root access keys.</li>
+<li>If a long-lived access key is unavoidable, scope it, store it in a secrets manager, rotate it, monitor use and remove it when no longer needed.</li>
+<li>Use credential reports, last-accessed information and CloudTrail to identify stale identities and unused permissions.</li>
+<li>Never place credentials in Git, container images, user data, Terraform outputs, logs or chat.</li>
+<li>Use distinct roles for separate workloads and production/non-production environments.</li>
+<li>Review trust policies for wildcard principals and conditions; restrict federation by audience, subject, account and source where appropriate.</li>
+</ul>
+</section>
+
+<section id="tools">
+<h2>14. IAM Access Analyzer, policy simulator and troubleshooting</h2>
+<p><strong>IAM Access Analyzer</strong> helps identify external access to supported resources, validate policies against grammar and best practices, and generate policies from CloudTrail activity for supported workflows. Generated policies are a starting point, not proof of least privilege: observed activity may omit rare but required operations or failover paths.</p>
+<p><strong>IAM Policy Simulator</strong> helps test selected policy decisions for a principal and request context. It does not perfectly reproduce every live service request or every authorization path. Important decisions still need controlled integration tests and CloudTrail inspection.</p>
+<h3>Common causes of AccessDenied</h3>
+<ol>
+<li>No applicable Allow for the requested action and resource.</li>
+<li>An explicit Deny in identity, resource, boundary, session or organization policy.</li>
+<li>Incorrect role trust, external ID, OIDC subject/audience, or missing <code>sts:AssumeRole</code> permission.</li>
+<li>Wrong account, role, profile, region, partition, endpoint or resource ARN.</li>
+<li>Resource policy, KMS key policy, VPC endpoint policy or service-specific condition blocks access.</li>
+<li>Missing dependent permissions, such as <code>kms:Decrypt</code> for an encrypted S3 object.</li>
+<li>Request context does not satisfy a condition: tag, source IP, MFA, VPC endpoint, organization ID or TLS requirement.</li>
+<li>The caller lacks <code>iam:PassRole</code> when configuring a service to use a role.</li>
+</ol>
+<h3>Debugging order</h3>
+<pre>aws sts get-caller-identity
+# 1. Confirm the exact caller identity and account.
+# 2. Capture the exact action, resource ARN, region and request context.
+# 3. Inspect identity policy and role trust policy.
+# 4. Inspect resource policy and KMS key policy.
+# 5. Check permissions boundary, session policy, SCP / RCP.
+# 6. Check VPC endpoint policy and service-specific conditions.
+# 7. Correlate the request with CloudTrail and reproduce in a sandbox.</pre>
+</section>
+
+<section id="design">
+<h2>15. Architecting IAM for a multi-account DevOps platform</h2>
+<p>Use separate AWS accounts for production, non-production, security/logging and shared services where appropriate. Centralize workforce access with IAM Identity Center and permission sets. Use cross-account roles for automation and audited operations.</p>
+<ul>
+<li>Apply SCP guardrails at organization/OU/account scope, starting with carefully tested controls.</li>
+<li>Use dedicated deployment roles per environment and repository/workflow trust.</li>
+<li>Separate security audit roles from day-to-day deployment roles.</li>
+<li>Use centralized CloudTrail, configuration/security monitoring and Access Analyzer.</li>
+<li>Use customer-managed policies, boundaries and tag governance for delegated administration.</li>
+<li>Document break-glass access, approvals, monitoring and periodic access reviews.</li>
+</ul>
+<h3>Least-privilege design workflow</h3>
+<ol>
+<li>Map application operations to AWS API actions and resource ARNs.</li>
+<li>Select the identity type: Lambda execution role, EC2 role, EKS service account role, ECS task role or CI/CD federation.</li>
+<li>Use separate identities for distinct services, environments and trust boundaries.</li>
+<li>Start with minimal permissions; inspect CloudTrail and Access Analyzer policy generation to discover actual usage.</li>
+<li>Constrain resources, prefixes, tags, regions, accounts and network context where supported.</li>
+<li>Test expected-success and expected-denial cases.</li>
+<li>Review access periodically and remove unused actions.</li>
+</ol>
+<h3>Terraform and IAM</h3>
+<p>Manage roles, trust policies, managed policies, attachments, permission boundaries and OIDC providers as code. Use remote state with encryption, locking and restricted access. Never output secret access keys. Use CI federation to assume deployment roles instead of static keys. Review wildcards and trust-policy changes in code review.</p>
+</section>
+
+<section id="labs">
+<h2>16. Hands-on AWS IAM learning roadmap (14 days)</h2>
+<p>Recommended cadence: <strong>45–60 minutes daily</strong>. For every lab: understand the concept → build → inspect → break → troubleshoot → automate → explain it aloud.</p>
+<table><tr><th>Day</th><th>Lab</th><th>Expected learning outcome</th></tr>
+<tr><td>1</td><td>Users, groups and roles</td><td>Create two test users, a Developers group and scoped permissions; inspect membership and access.</td></tr>
+<tr><td>2</td><td>JSON policies</td><td>Write S3 bucket and object permissions with exact ARNs.</td></tr>
+<tr><td>3</td><td>Explicit vs implicit deny</td><td>Allow S3 actions but explicitly deny DeleteObject; prove Deny precedence.</td></tr>
+<tr><td>4</td><td>Policy simulator</td><td>Test EC2 start/stop/terminate and explain each decision.</td></tr>
+<tr><td>5</td><td>Resource-based policies</td><td>Use an S3 bucket policy; compare identity and resource grants.</td></tr>
+<tr><td>6</td><td>Trust policies and STS</td><td>Assume a role and inspect temporary session identity/expiration.</td></tr>
+<tr><td>7</td><td>Permissions boundary</td><td>Attach a boundary that allows S3 read only while identity policies are broader.</td></tr>
+<tr><td>8</td><td>EC2 instance profile</td><td>Attach a role and use SDK/CLI credentials from EC2 without keys.</td></tr>
+<tr><td>9</td><td>Cross-account roles</td><td>Assume a read-only role in a second sandbox account.</td></tr>
+<tr><td>10</td><td>SCP guardrails</td><td>Deny a selected action in a disposable Organizations member account.</td></tr>
+<tr><td>11</td><td>GitHub Actions OIDC</td><td>Deploy/plan without storing AWS credentials in GitHub Secrets.</td></tr>
+<tr><td>12</td><td>EKS IRSA and Pod Identity</td><td>Give two service accounts different AWS permissions and test isolation.</td></tr>
+<tr><td>13</td><td>Access Analyzer</td><td>Validate policies, review external access and examine generated policy suggestions.</td></tr>
+<tr><td>14</td><td>Secure DevOps platform</td><td>Combine workload roles, OIDC, cross-account access, guardrails and audit.</td></tr></table>
+<h3>Lab 1: Create a group and attach a scoped S3 policy</h3>
+<p>In a disposable lab environment, create test identities and a group named Developers. Add the users to the group, then attach a customer-managed policy that permits listing one test bucket and reading objects under one prefix. Test list, get, put, delete and access to a different bucket. Record why each test succeeds or fails.</p>
+<h3>Lab 2: Explicit Deny</h3>
+<p>Attach an Allow for a small set of S3 actions and a separate Deny for <code>s3:DeleteObject</code>. Verify that another Allow cannot override the explicit Deny.</p>
+<h3>Lab 3: STS AssumeRole</h3>
+<p>Create a role with a narrow trust policy and a separate permissions policy. Allow the test principal to call <code>sts:AssumeRole</code> on the exact role ARN. Assume it, verify the caller with <code>aws sts get-caller-identity</code>, and test permitted and denied operations using temporary credentials.</p>
+<h3>Lab 4: Permissions boundary</h3>
+<p>Give a test role identity policies that allow several services, but attach a boundary permitting only S3 read. Verify S3 read works and other operations are constrained, assuming no other policy path grants access.</p>
+<h3>Lab 5: Cross-account access</h3>
+<p>In Account A, grant a test identity permission to assume a role in Account B. In B, configure the trust policy and give the target role narrowly scoped read access. Verify role assumption first, then resource access as a separate step.</p>
+<h3>Lab 6: Organizations SCP</h3>
+<p>In a disposable member account/OU, test a Deny for a selected operation. Verify that AdministratorAccess in the member account cannot override the applicable SCP. Do not experiment on production or the management account.</p>
+<h3>Lab 7: GitHub OIDC and EKS identity</h3>
+<p>Configure a repository-restricted GitHub OIDC trust relationship, then deploy a small test using short-lived credentials. For EKS, create one role per service account and prove that each pod receives only its intended AWS access.</p>
+</section>
+
+<section id="floci">
+<h2>17. Using Floci for local IAM practice</h2>
+<p>Floci can be used as a local AWS-compatible emulator for learning and testing supported service APIs without creating real AWS resources. Use the current Floci documentation to confirm the exact services, operations, configuration flags and versions supported by the release you install.</p>
+<p>Suggested workflow:</p>
+<ol>
+<li>Run Floci using the installation method documented by its official project.</li>
+<li>Configure AWS CLI with a local endpoint and dummy credentials, keeping these separate from your real AWS profiles.</li>
+<li>Start with simple IAM and S3 API exercises; verify every operation is supported by your Floci version.</li>
+<li>Use Terraform with an AWS-compatible endpoint only after confirming provider and emulator support.</li>
+<li>Keep lab scripts reproducible and clean up local state between exercises.</li>
+</ol>
+<div class="note warn"><strong>Important limitation:</strong> an emulator is not the AWS control plane. Do not assume it reproduces every IAM policy-evaluation nuance, Organizations control, OIDC federation path, managed-service integration, metadata behavior or service-specific authorization check. Unsupported or simplified behavior is a lab limitation, not proof that a policy works in AWS.</div>
+<table><tr><th>Use local emulator for</th><th>Validate in real AWS sandbox</th></tr>
+<tr><td>Basic API calls, simple IAM/S3 policy documents, CLI workflows, local Terraform experiments where supported</td><td>SCP/RCP behavior, cross-account authorization edge cases, GitHub OIDC, EKS IRSA/Pod Identity, Access Analyzer findings, IAM Identity Center, service-linked roles and production-sensitive decisions</td></tr></table>
+<p>Use a disposable AWS sandbox for authoritative validation. Enable root MFA, set billing alerts, avoid expensive resources, use temporary credentials and delete test infrastructure.</p>
+</section>
+
+<section id="questions">
+<h2>18. AWS IAM interview questions — core and architect level</h2>
+<ol>
+<li>What is AWS IAM, and how does authentication differ from authorization?</li>
+<li>Explain IAM users vs groups vs roles. Why are roles preferred for workloads?</li>
+<li>What is an IAM policy? Explain Version, Statement, Effect, Action, Resource and Condition.</li>
+<li>What are identity-based and resource-based policies?</li>
+<li>Explain AWS IAM policy evaluation, implicit deny and explicit deny.</li>
+<li>Can an Allow in one policy override an explicit Deny in another policy?</li>
+<li>What is the difference between AWS-managed, customer-managed and inline policies?</li>
+<li>What is the difference between a trust policy and a permissions policy?</li>
+<li>What is STS? Explain AssumeRole and temporary security credentials.</li>
+<li>What is an EC2 instance profile? How does an instance retrieve credentials?</li>
+<li>How do Lambda execution roles work?</li>
+<li>What is the difference between an ECS task role and task execution role?</li>
+<li>Explain EKS IRSA. How does the OIDC provider participate?</li>
+<li>What is EKS Pod Identity, and how is it different from IRSA?</li>
+<li>What is the difference between Kubernetes RBAC and AWS IAM?</li>
+<li>How do you configure GitHub Actions to assume an AWS role using OIDC?</li>
+<li>What is a permissions boundary? Does it grant permissions?</li>
+<li>What is an SCP? Can an AdministratorAccess user override it?</li>
+<li>What is an RCP, and how does it differ from an SCP?</li>
+<li>Explain ABAC vs RBAC. When would you choose each?</li>
+<li>What is IAM Access Analyzer, and what does policy generation use?</li>
+<li>What is the IAM Policy Simulator? What are its limitations?</li>
+<li>Why can S3 ListBucket succeed while GetObject fails?</li>
+<li>Why can S3 GetObject fail when the bucket policy allows it? Explain KMS.</li>
+<li>What is iam:PassRole, and when is it required?</li>
+<li>What is an external ID? Explain the confused deputy problem.</li>
+<li>How do VPC endpoint policies interact with IAM authorization?</li>
+<li>How do you identify and remove unused permissions?</li>
+<li>How would you structure IAM roles for Terraform across dev, QA and production?</li>
+<li>How would you design emergency/break-glass access?</li>
+<li>How would you design IAM in a multi-account AWS Organization?</li>
+<li>How do you investigate an unexpected AccessDenied error?</li>
+</ol>
+</section>
+
+<section id="scenarios">
+<h2>19. Scenario-based interview questions and troubleshooting answers</h2>
+<h3>Scenario 1: Lambda can list an S3 bucket but cannot download an object. Why?</h3>
+<p>Check that <code>s3:ListBucket</code> is allowed on the bucket ARN and <code>s3:GetObject</code> is allowed on the object ARN/prefix. Check the exact key, bucket policy and any explicit Deny. If SSE-KMS is enabled, verify the role's KMS permissions and the key policy. Also inspect applicable boundaries, SCP/RCP, session and VPC endpoint policies.</p>
+<h3>Scenario 2: EC2 has an IAM role attached but AWS CLI returns AccessDenied.</h3>
+<p>Run <code>aws sts get-caller-identity</code> to verify the caller. Confirm the instance profile and attached role; inspect trust and permissions policies; check whether environment variables or an explicit CLI profile override instance-role credentials; then inspect resource policies, KMS, boundaries and organization policies. If credentials cannot be retrieved at all, check IMDS reachability and IMDSv2 settings.</p>
+<h3>Scenario 3: GitHub Actions can assume a role from a feature branch but must never deploy production.</h3>
+<p>Use separate non-production and production roles. Restrict each trust policy's OIDC subject to exact repository and branch or a protected GitHub environment. Require production environment approvals and branch restrictions. Scope the production role to production resources/actions and avoid wildcard subjects.</p>
+<h3>Scenario 4: A developer has AdministratorAccess but cannot create an IAM role.</h3>
+<p>Check SCPs, permissions boundaries, session policies and explicit Deny statements. Distinguish creating a role from passing it to a service: <code>iam:PassRole</code> is commonly required when configuring EC2, Lambda, ECS and other services to use a role.</p>
+<h3>Scenario 5: A pod can call the Kubernetes API but receives AccessDenied from S3.</h3>
+<p>Kubernetes authorization and AWS IAM authorization are separate. Check service account configuration, IRSA/Pod Identity association, role trust, credential-provider setup and <code>aws sts get-caller-identity</code> from inside the pod. Then inspect the role's S3 policy, bucket policy, KMS key policy and guardrails. Do not assume the node role is the intended identity.</p>
+<h3>Scenario 6: Cross-account AssumeRole returns AccessDenied.</h3>
+<p>Inspect both sides. The source identity needs permission for <code>sts:AssumeRole</code> on the exact target role ARN. The target role trust policy must trust the source principal and satisfy conditions such as external ID or MFA. After assumption succeeds, separately inspect the target role's permissions for the resource operation.</p>
+<h3>Scenario 7: A role can read an encrypted S3 object in one environment but not another.</h3>
+<p>Compare the object encryption mode, KMS key ARN, key policy, grants, role permissions and encryption-context conditions. Also compare bucket policies, endpoint policies and account-level guardrails. An S3 Allow alone may not authorize KMS decrypt.</p>
+</section>
+
+<section id="capstone">
+<h2>20. Capstone: build a Secure AWS DevOps Platform</h2>
+<p>Build this in a sandbox, using Floci for supported local components and real AWS for cloud-only validation.</p>
+<ul>
+<li>Workforce access through IAM Identity Center (real AWS).</li>
+<li>GitHub Actions OIDC role restricted to one repository and protected deployment environment.</li>
+<li>Dedicated Terraform deployment roles for dev and production accounts.</li>
+<li>EC2 instance profile with read-only access to one S3 bucket/prefix.</li>
+<li>Lambda execution role scoped to one queue, topic or bucket path.</li>
+<li>EKS service accounts using IRSA or Pod Identity with isolated permissions.</li>
+<li>Cross-account audit role with read-only access.</li>
+<li>SCP guardrails on a disposable Organizations member account.</li>
+<li>CloudTrail, Access Analyzer findings and an access-review checklist.</li>
+</ul>
+<p><strong>Deliverables:</strong> architecture diagram, policy JSON files, Terraform modules, GitHub workflow, Kubernetes service-account manifests, allowed/denied test cases, cleanup script and troubleshooting notes for at least five AccessDenied scenarios.</p>
+</section>
+
+<section id="checklist">
+<h2>21. Quick architecture and security checklist</h2>
+<ul>
+<li>Every human and workload has a distinct, justified identity.</li>
+<li>Humans use federation/Identity Center and MFA; workloads use roles and short-lived credentials.</li>
+<li>No static AWS keys in source code, images, CI variables or Terraform outputs.</li>
+<li>Trust policies are restricted to intended services, accounts, repositories, branches, environments and token claims.</li>
+<li>Actions and resources are scoped; wildcards have documented justification.</li>
+<li>Resource policies, KMS key policies and dependent permissions are reviewed.</li>
+<li>Boundaries and SCP/RCP guardrails are tested before broad rollout.</li>
+<li>Allowed and denied paths are both tested in a sandbox.</li>
+<li>CloudTrail and Access Analyzer are used for visibility and review.</li>
+<li>Break-glass access is documented, monitored and periodically tested.</li>
+<li>Lab resources are cleaned up and AWS billing alerts are enabled.</li>
+</ul>
+<div class="note">Study principle: understand the identity, the trust relationship, the permission grant, the resource policy and every applicable guardrail. For difficult authorization issues, identify the exact caller/action/resource/context before changing policies.</div>
+</section>
+
+<footer>DevOps Interview Reference · AWS IAM · Educational material. Confirm current AWS service behavior and emulator support in official documentation before production use.</footer>
+</main>
+</div>
+<script>
+const anchors=[...document.querySelectorAll('.toc a')];
+const sections=anchors.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){anchors.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+entry.target.id));}}),{rootMargin:'-12% 0px -78% 0px'});
+sections.forEach(section=>observer.observe(section));
+</script>
+</body>
+</html>
