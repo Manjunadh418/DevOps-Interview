@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kubernetes Deep Dive — 38 Questions</title>
+<title>Kubernetes Deep Dive — 48 Questions</title>
 <style>
 :root{
   /* Dark Theme (default) */
@@ -261,7 +261,7 @@ body.light{
       </svg>
       <h1>K8s Deep Dive</h1>
     </div>
-    <p class="brand-sub">38 questions · scheduling → networking → storage</p>
+    <p class="brand-sub">48 questions · scheduling → networking → storage</p>
     <ul class="toc-list" id="toc-list"></ul>
   </nav>
 
@@ -829,7 +829,7 @@ const QA = [
 {
   q: "What is a DaemonSet? What are its uses? Give examples on master and worker nodes.",
   tags:["workloads"],
-  a:`<p>A controller that ensures a copy of a pod runs on <strong>every node</strong> (or a selected subset via nodeSelector/affinity) — as nodes join the cluster, the DaemonSet automatically schedules a pod there; as nodes leave, that pod is garbage collected. It bypasses the normal scheduler's replica-counting logic — one per matching node is the whole point.</p>
+  a:`<p>A controller that ensures a copy of a pod runs on <strong>every node</strong> (or a selected subset via nodeSelector/affinity) — as nodes join the cluster, the DaemonSet automatically schedules a pod there; as nodes leave, that pod is garbage collected. The DaemonSet controller creates one Pod per eligible node and, in the normal case, adds required node affinity targeting that node; the default scheduler still performs scheduling and binding. The controller reconciles node coverage rather than maintaining a free-floating replica count.</p>
   <p><strong>Typical uses:</strong> node-level infrastructure/agents that need to exist everywhere:</p>
   <ul>
     <li><strong>CNI plugin</strong> — e.g. <code class="inline">aws-node</code> (AWS VPC CNI), <code class="inline">calico-node</code></li>
