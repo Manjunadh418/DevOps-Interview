@@ -410,9 +410,9 @@ Caller uses target role session to access B resources</div>
 <li><strong>An application can use an AWS API but cannot configure a service to use its execution role.</strong> Check iam:PassRole, the service's create/update permission, the role trust principal and the execution role's runtime permissions.</li>
 <li><strong>A company wants developers to create roles without granting them unrestricted IAM.</strong> Delegate only required IAM operations and enforce a mandatory permissions boundary. Prevent developers from changing/removing the boundary or creating privilege-escalation paths.</li>
 <li><strong>You must design emergency access across production accounts.</strong> Use a separately controlled break-glass process with strong MFA, approvals, time limits, alerts, CloudTrail retention and periodic recovery tests.</li>
-<li>**A bucket policy uses Principal=* with a condition. Is it safe?<strong> Validate that the condition reliably limits the intended callers and cannot be bypassed through another request path. Check public-access settings, Access Analyzer and negative tests.</li>
+<li><strong>A bucket policy uses Principal=* with a condition. Is it safe?</strong> Validate that the condition reliably limits the intended callers and cannot be bypassed through another request path. Check public-access settings, Access Analyzer and negative tests.</li>
 <li></strong>A deployment role can create IAM policies and set a new default policy version.<strong> This can enable privilege escalation. Restrict policy creation/version actions, scope managed policy ARNs, enforce boundaries and alert on IAM changes.</li>
-<li></strong>A role can decrypt data in one environment but not another.** Compare KMS key policies, grants, key IDs, encryption context, role permissions and account-level guardrails.</li>
+<li><strong>A role can decrypt data in one environment but not another.</strong> Compare KMS key policies, grants, key IDs, encryption context, role permissions and account-level guardrails.</li>
 </ol></section>
 
 
